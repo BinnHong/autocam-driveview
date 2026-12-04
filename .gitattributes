@@ -1,0 +1,2 @@
+# Keep third-party legal notices byte-for-byte as received from their publishers.
+licenses/*.txt -text -whitespace

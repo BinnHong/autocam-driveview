@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reality View</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#11181c;color:#e9ecea;font:16px "Inter",system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:24px clamp(16px,4vw,64px)}header,footer,.tools,.brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{justify-content:space-between;padding:0 0 20px;border-bottom:1px solid #455057}h1{font-size:clamp(24px,4vw,39px);letter-spacing:-.06em;margin:0}#source{color:#a2c7b9}#angleGallery{color:#b4e2c8;text-underline-offset:4px}
+figure{margin:16px 0;background:#161d21;border-radius:9px;overflow:hidden;position:relative}
+img{display:block;width:100%;height:min(65vh,64vw);min-height:220px;object-fit:contain;touch-action:none;cursor:grab}img:active{cursor:grabbing}
+footer{justify-content:space-between}.metrics{display:flex;gap:24px}small{color:#9eaaa9;display:block;margin-bottom:4px}
+output{font:16px ui-monospace,monospace}button{font:inherit;color:inherit;background:#273238;border:1px solid #465258;padding:8px 14px;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}button.primary{background:#b4e2c8;color:#102419;border-color:transparent}
+#msg{min-height:24px;color:#d9c2a4}.help{color:#a4afaf;font-size:14px}select{background:#273238;color:inherit;padding:8px;border:1px solid #465258;border-radius:6px;font:inherit}button:focus-visible,img:focus-visible{outline:2px solid #c5ffc1}
+</style>
+<main><header><div class="brand"><h1>Reality View</h1></div><a id="angleGallery" href="/angles/" hidden>상단 정면뷰 비교</a><span id="source">센서 입력 대기 중</span></header>
+<figure><img id="view" alt="주변 센서 관측을 차량 뒤에서 바라본 3D 장면" tabindex="0"></figure>
+<footer><div class="metrics"><div><small>입력 프레임</small><output id="rev">0</output></div><div><small id="label1">LiDAR 반사점</small><output id="points">0</output></div><div><small id="label2">RGB 매칭</small><output id="colored">0</output></div></div>
+<div class="tools"><label>표시 <select id="style"><option value="photo" selected>새 시점 재구성</option><option value="scan">LiDAR 스캔</option><option value="camera" id="cameraOption">실사 오버레이</option><option value="driving" id="drivingOption">3D 모델</option><option value="points">LiDAR 관측점</option></select></label><button id="reset">후방 시점</button><button id="run" hidden>연속 처리</button><button id="next" class="primary">입력 처리</button></div></footer>
+<p class="help" id="help">드래그하거나 방향키를 눌러 시점을 회전하세요.</p><p id="msg" role="status"></p></main>
+<script>
+const el=id=>document.getElementById(id), view=el('view'), next=el('next'), run=el('run');
+let yaw=0,pitch=17,photoPitch=17,revision=-1,pending=false,continuous=false,drag=null,mode='',style=null,imageBusy=false,dirty=false;
+function resetOrbit(){yaw=0;pitch=style==='photo'?photoPitch:17}
+async function draw(){
+  dirty=true;if(imageBusy || revision<1)return;
+  imageBusy=true;
+  try{while(dirty){
+    dirty=false;
+    const resp=await fetch('/view.png?yaw='+yaw+'&pitch='+pitch+'&style='+style+'&v='+revision);
+    if(!resp.ok)throw Error('뷰를 가져올 수 없습니다.');
+    const url=URL.createObjectURL(await resp.blob()),old=view.src;
+    view.src=url;if(old.startsWith('blob:'))URL.revokeObjectURL(old);
+  }}catch(e){el('msg').textContent=e.message}finally{imageBusy=false}
+}
+async function refresh(){
+  const s=await (await fetch('/status')).json();mode=s.mode;photoPitch=s.photo_pitch??17;
+  el('source').textContent=s.source||'센서 입력 대기 중';el('rev').textContent=s.revision;
+  if(!style||(style==='driving'&&!s.driving)||(style==='camera'&&!s.camera_overlay)){style='photo';el('style').value=style;resetOrbit()}
+  el('angleGallery').hidden=!s.angle_gallery;
+  el('drivingOption').disabled=!s.driving;
+  el('cameraOption').disabled=!s.camera_overlay;
+  const camera=style==='camera',scan=style==='scan',driving=style==='driving'||camera;
+  el('reset').hidden=camera;
+  view.style.cursor=camera?'default':'grab';
+  view.tabIndex=camera?-1:0;
+  view.alt=camera?'센서 카메라 영상 및 차량·차선 표시':'주변 센서 관측을 차량 뒤에서 바라본 장면';
+  el('help').textContent=style==='photo'?'같은 순간의 장면을 드래그하거나 방향키로 돌려 보세요. 가려진 영역에는 추정한 외관이 포함됩니다.':camera?'촬영 시점의 차량 검출과 추정 차선을 표시합니다.':scan?'화살표는 자차, 주황색은 추적 객체 주변의 반사점입니다. 드래그하거나 방향키로 회전하세요.':'드래그하거나 방향키를 눌러 시점을 회전하세요.';
+
+  el('label1').textContent=driving?'주변 추적 객체':'LiDAR 반사점';
+  el('label2').textContent=driving?'차선 경계':scan?'주변 추적 객체':'RGB 매칭';
+  el('points').textContent=(driving?s.actors:s.returns).toLocaleString();
+  el('colored').textContent=(driving?s.lanes:scan?s.actors:s.colored).toLocaleString();
+  next.textContent=mode==='PAI'?'다음 스캔 처리':'KITTI 샘플 처리';next.disabled=pending||s.ended;
+  run.hidden=mode!=='PAI';run.disabled=s.ended||(pending&&!continuous);
+  if(s.revision!==revision){revision=s.revision;await draw()}
+}
+async function step(){
+  if(pending)return;pending=true;next.disabled=true;run.disabled=!continuous;
+  try{const r=await fetch('/next?style='+encodeURIComponent(style||'photo'),{method:'POST'});
+    if(!r.ok)throw Error((await r.json()).error);
+    await r.blob();el('msg').textContent='';
+  }catch(e){continuous=false;el('msg').textContent=e.message}
+  finally{pending=false;await refresh();run.textContent=continuous?'일시 정지':'연속 처리'}
+}
+next.onclick=step;let pumping=false;run.onclick=async()=>{continuous=!continuous;run.textContent=continuous?'일시 정지':'연속 처리';if(pumping)return;pumping=true;try{while(continuous)await step()}finally{pumping=false}};
+function orbit(dx,dy){if(style==='camera')return;yaw=(yaw+dx)%360;pitch=Math.max(2,Math.min(89,pitch+dy));draw()}
+view.onpointerdown=e=>{if(style==='camera')return;drag=[e.clientX,e.clientY];view.setPointerCapture(e.pointerId)};
+view.onpointermove=e=>{if(drag){orbit((e.clientX-drag[0])*.35,(e.clientY-drag[1])*.2);drag=[e.clientX,e.clientY]}};
+view.onlostpointercapture=()=>{drag=null};
+view.onkeydown=e=>{const delta={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(delta){e.preventDefault();orbit(...delta)}};
+el('style').onchange=e=>{style=e.target.value;resetOrbit();draw()};
+el('reset').onclick=()=>{resetOrbit();draw()};
+async function poll(){try{await refresh()}catch(e){el('msg').textContent='서버에 연결할 수 없습니다.'}setTimeout(poll,750)}poll();
+</script></html>

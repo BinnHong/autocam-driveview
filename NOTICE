@@ -1,0 +1,11 @@
+AutoCam-DriveView
+Copyright 2026 the AutoCam-DriveView contributors
+
+Original project source is licensed under Apache License 2.0.
+The example media use different terms. See THIRD_PARTY_NOTICES.md
+and licenses/PandaSet-Terms.txt for attribution and licensing.
+The optional CPU Fixer adapter uses NVIDIA Cosmos Predict2 source.
+Upstream copyright notices are retained in generated source and
+licenses/Fixer-THIRD-PARTY.txt.
+Built on NVIDIA Cosmos. The separately downloaded Fixer weights are
+licensed by NVIDIA Corporation under the NVIDIA Open Model License.

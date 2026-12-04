@@ -1,0 +1,740 @@
+{
+  "dataset": "PandaSet",
+  "sequence": "097",
+  "first_spin": 30,
+  "last_spin": 79,
+  "dataset_revision": "e2e123aea3b3132c67f4b395ec6120f63e190271",
+  "view": {
+    "height_above_road_m": 6.8,
+    "distance_behind_rear_bumper_m": 7.6,
+    "yaw_deg": 0,
+    "pitch_down_deg": 29.51667087056876
+  },
+  "fixer": {
+    "repository": "nvidia/Fixer",
+    "revision": "ca20a25b55baa15dfc557db4c9b99168da8c2e14",
+    "pretrained_fixer_sha256": "9d37e016764ca991d1b2b75cd2893564b2a3a57ba5d8363442e5cb2ea37cd079",
+    "tokenizer_sha256": "6a667c56e9f04022a90966e8715935a83e2cd1ecf8a433db6b1e3ce56ae40282",
+    "inference_size": [
+      1024,
+      576
+    ],
+    "timestep": 250,
+    "dtype": "bfloat16",
+    "device": "CPU",
+    "passes_per_frame": 1,
+    "temporal_stabilization": false
+  },
+  "video": {
+    "file": "urban-D-fixer.mp4",
+    "size": [
+      960,
+      600
+    ],
+    "fps": 10,
+    "frame_count": 50,
+    "sha256": "4fee237f0c62c0b67e82e4ec6f1c08e1b4861dc612a9e856c24b319b5962744f"
+  },
+  "frames": [
+    {
+      "index": 0,
+      "file": "frame-00.png",
+      "time_us": 1557595202199928,
+      "history_us": [
+        1557595201800127,
+        1557595201900089,
+        1557595202000050,
+        1557595202099994
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "8c05815bffa5531cfc3817c5359484369d789f1c13d20203df7e5cdcafee07c6",
+      "fixed_rgb_sha256": "9714aeb8b9c322d1c003edb4430ea0249491d6c92e24c0a3399d611b4967e6d4"
+    },
+    {
+      "index": 1,
+      "file": "frame-01.png",
+      "time_us": 1557595202299879,
+      "history_us": [
+        1557595201900089,
+        1557595202000050,
+        1557595202099994,
+        1557595202199928
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "86113e0d2743c7edb3fab52ffdd114e0c3a3d96658bd01ee5c746d19279e32d0",
+      "fixed_rgb_sha256": "d451ce71b25aeacfa88f7de3ec7dffe4987bbcc8819dc1877b2f977cdaa1bd73"
+    },
+    {
+      "index": 2,
+      "file": "frame-02.png",
+      "time_us": 1557595202399844,
+      "history_us": [
+        1557595202000050,
+        1557595202099994,
+        1557595202199928,
+        1557595202299879
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "21b107749de1f1d6437ad88aafb71bdbf7e4acce9bbcf3678e0d5123ba740f14",
+      "fixed_rgb_sha256": "132b6d7fe6604a09744bfcfcacc0c9c7076dfe1b13ec8af958952b02d012f12c"
+    },
+    {
+      "index": 3,
+      "file": "frame-03.png",
+      "time_us": 1557595202499784,
+      "history_us": [
+        1557595202099994,
+        1557595202199928,
+        1557595202299879,
+        1557595202399844
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "2e4ef727c87186a3166c6412e10501d0355340fceb4446fed3f8cad76b13efbe",
+      "fixed_rgb_sha256": "1205ffd142c382c99173aa194be519548863567b1766c351a39178a06f3dd3ed"
+    },
+    {
+      "index": 4,
+      "file": "frame-04.png",
+      "time_us": 1557595202599723,
+      "history_us": [
+        1557595202199928,
+        1557595202299879,
+        1557595202399844,
+        1557595202499784
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "f01eb1245a23f015627b16ad7130f46d18dbbf1ed16953313c0f37359d936893",
+      "fixed_rgb_sha256": "bff6145f218eada743967d38bc5915ff148a639a9fad325003b100ac6bc7b3cf"
+    },
+    {
+      "index": 5,
+      "file": "frame-05.png",
+      "time_us": 1557595202699663,
+      "history_us": [
+        1557595202299879,
+        1557595202399844,
+        1557595202499784,
+        1557595202599723
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "e3cb118769f393a0823c82b40afcbe75e1104880316ecda5c3bf395e69858c67",
+      "fixed_rgb_sha256": "3c2c04111a6e7994543943baabc1db86b7650df3755489a9eccb2aee69d14aa7"
+    },
+    {
+      "index": 6,
+      "file": "frame-06.png",
+      "time_us": 1557595202799616,
+      "history_us": [
+        1557595202399844,
+        1557595202499784,
+        1557595202599723,
+        1557595202699663
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "7e9754f1522920982c659d7be191537be00a22231d8ec8490a559a08af3bdaf0",
+      "fixed_rgb_sha256": "bea7d79dde82a56a1d9a8af828c6891a1394471b77520a9fd94acec44ecab551"
+    },
+    {
+      "index": 7,
+      "file": "frame-07.png",
+      "time_us": 1557595202899605,
+      "history_us": [
+        1557595202499784,
+        1557595202599723,
+        1557595202699663,
+        1557595202799616
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "dd913dc7dc6d7b760ee0ca475923777ab1db6363670fbd1879a94e720f3701b1",
+      "fixed_rgb_sha256": "5aafc9697c4e961785f428e5ada44f4df1768599406668a07342832c1ef55ca1"
+    },
+    {
+      "index": 8,
+      "file": "frame-08.png",
+      "time_us": 1557595202999597,
+      "history_us": [
+        1557595202599723,
+        1557595202699663,
+        1557595202799616,
+        1557595202899605
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "52870b3649e29f783ee0d3c7306eab39bcce0febab35f7f17713086fd64f0b02",
+      "fixed_rgb_sha256": "34da4ee51be3fa84006b1cc26e8e096b83ebc2bfe66f13131d6159216105dc1d"
+    },
+    {
+      "index": 9,
+      "file": "frame-09.png",
+      "time_us": 1557595203099596,
+      "history_us": [
+        1557595202699663,
+        1557595202799616,
+        1557595202899605,
+        1557595202999597
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "a46496399e17ba695ab0e1bc1bd4273560f61e17a0740c10afe738332d5e64cb",
+      "fixed_rgb_sha256": "196559d3655d6c3cec2a3ecedc58671bc860b72737e32ac929458a2c3bce9f6b"
+    },
+    {
+      "index": 10,
+      "file": "frame-10.png",
+      "time_us": 1557595203199594,
+      "history_us": [
+        1557595202799616,
+        1557595202899605,
+        1557595202999597,
+        1557595203099596
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "f3c22444a977019591fb7c5a16b57b48375bd65a3f00edc7eae4c68fecf05afb",
+      "fixed_rgb_sha256": "7d34b37d0cad217f1e2a7721eff5cee9f49a2d06f9b2eac310d08d10f900cccb"
+    },
+    {
+      "index": 11,
+      "file": "frame-11.png",
+      "time_us": 1557595203299592,
+      "history_us": [
+        1557595202899605,
+        1557595202999597,
+        1557595203099596,
+        1557595203199594
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "c74320aa96c4b9108facdf06688bebf039cf3b7f604ce1fa7cced82d7e61e170",
+      "fixed_rgb_sha256": "314b8471ba45a17e5f0e417f850a6a5101ff6a3335962653bbecc4fda5e28532"
+    },
+    {
+      "index": 12,
+      "file": "frame-12.png",
+      "time_us": 1557595203399583,
+      "history_us": [
+        1557595202999597,
+        1557595203099596,
+        1557595203199594,
+        1557595203299592
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "89fbf31a53ea17b3c1a2d039573c29f20bb5433bffb4002b2d8ccbc10569f0cd",
+      "fixed_rgb_sha256": "fdda14ccf9e11bc40d5c120abeb403499bb2e4c94f88fc61afbce66eb5028f0d"
+    },
+    {
+      "index": 13,
+      "file": "frame-13.png",
+      "time_us": 1557595203499582,
+      "history_us": [
+        1557595203099596,
+        1557595203199594,
+        1557595203299592,
+        1557595203399583
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "683ed0f352177a1778d1b01923ba4b28ff675544ba12216902371c56b40c7654",
+      "fixed_rgb_sha256": "0cdfd54ce74814d0953d0694ba6de148d0e841e5536d4b72575b0e105c4accd9"
+    },
+    {
+      "index": 14,
+      "file": "frame-14.png",
+      "time_us": 1557595203599593,
+      "history_us": [
+        1557595203199594,
+        1557595203299592,
+        1557595203399583,
+        1557595203499582
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "bd0d26802d2c60e90da7c4cf2318dc1f59f2fad05bb69d0b692bd8d3aefec28e",
+      "fixed_rgb_sha256": "255baf1f3e89e2a5472c0d8c8b1532ecc09e5fcd8d7e988cf3180f229974e4de"
+    },
+    {
+      "index": 15,
+      "file": "frame-15.png",
+      "time_us": 1557595203699599,
+      "history_us": [
+        1557595203299592,
+        1557595203399583,
+        1557595203499582,
+        1557595203599593
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "772e7833db1cacfdc15d8c06cc4dd12c8355eda3e5edf1ba54199c34a35c63b6",
+      "fixed_rgb_sha256": "512a91066d0b44e5e83d12dcf5dff564bae35c5c1342a1c2ed7796fb7fdbd908"
+    },
+    {
+      "index": 16,
+      "file": "frame-16.png",
+      "time_us": 1557595203799609,
+      "history_us": [
+        1557595203399583,
+        1557595203499582,
+        1557595203599593,
+        1557595203699599
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "b91b4753b02332ae228563d43a3ae9ff2566b34b3f985f208aedf4dd61088dfd",
+      "fixed_rgb_sha256": "0fc4e265d8e4962cd6dd6e1771ca1f6e3222e647fa0ac8fbba367e8deff595ef"
+    },
+    {
+      "index": 17,
+      "file": "frame-17.png",
+      "time_us": 1557595203899621,
+      "history_us": [
+        1557595203499582,
+        1557595203599593,
+        1557595203699599,
+        1557595203799609
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "980ce3de52058e95442f85e6492a11a4d19ffe3284684d38627638e709fac9ae",
+      "fixed_rgb_sha256": "ea63f298092a72d0ee742ad8025882d1e54f9e4882ffe5375770115b9080e502"
+    },
+    {
+      "index": 18,
+      "file": "frame-18.png",
+      "time_us": 1557595203999623,
+      "history_us": [
+        1557595203599593,
+        1557595203699599,
+        1557595203799609,
+        1557595203899621
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "02d0011207fc5641b29dc20e0548d15b2c534e123847e75b8567b9f53e2e1ebc",
+      "fixed_rgb_sha256": "d0014545c036a8c5427ab8fcec49e3d66dfeb75c720e982cee302843545fad70"
+    },
+    {
+      "index": 19,
+      "file": "frame-19.png",
+      "time_us": 1557595204099624,
+      "history_us": [
+        1557595203699599,
+        1557595203799609,
+        1557595203899621,
+        1557595203999623
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "0034dade97a3de1e798135a45fd648f583c121ddf432556ed2f12cee97b7ba2f",
+      "fixed_rgb_sha256": "6a1385b33e0c667cbb4d0f65017be95d5bcbbedf70f5087a8957a7e953650419"
+    },
+    {
+      "index": 20,
+      "file": "frame-20.png",
+      "time_us": 1557595204199638,
+      "history_us": [
+        1557595203799609,
+        1557595203899621,
+        1557595203999623,
+        1557595204099624
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "88b8ca105d97ee42002679c101f36429a394d519f139f6efe3319cc3ef7ef159",
+      "fixed_rgb_sha256": "14883af21e9842378b7ea35ce4227cf30401d6d975bd861ae61ed994d7ecf537"
+    },
+    {
+      "index": 21,
+      "file": "frame-21.png",
+      "time_us": 1557595204299650,
+      "history_us": [
+        1557595203899621,
+        1557595203999623,
+        1557595204099624,
+        1557595204199638
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "535fb55d4e6443e2dec538530adf9f998491ff4049e74f150265511a658cda7f",
+      "fixed_rgb_sha256": "126b182a128398d8d1bb3f3f71777b75a5d33cfe073bfcdca5a661b48a6f47c0"
+    },
+    {
+      "index": 22,
+      "file": "frame-22.png",
+      "time_us": 1557595204399672,
+      "history_us": [
+        1557595203999623,
+        1557595204099624,
+        1557595204199638,
+        1557595204299650
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "a3d62f316f85411a8f4972a7724ff6baf70b6d929d66487c32636c72f8576f10",
+      "fixed_rgb_sha256": "480c24d6df4c8bc68896e83033d58a4b5950b6abe161e0a7832436067a460560"
+    },
+    {
+      "index": 23,
+      "file": "frame-23.png",
+      "time_us": 1557595204499693,
+      "history_us": [
+        1557595204099624,
+        1557595204199638,
+        1557595204299650,
+        1557595204399672
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "ee31dc8cf2d690d0a25de343e172c0e5e9c4a570d26c89aa68d7b1020f89ccd4",
+      "fixed_rgb_sha256": "dd9f11e152999882014585c3c53999ef0508d6d84e4f7455f70ca0852f5e1769"
+    },
+    {
+      "index": 24,
+      "file": "frame-24.png",
+      "time_us": 1557595204599716,
+      "history_us": [
+        1557595204199638,
+        1557595204299650,
+        1557595204399672,
+        1557595204499693
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "c5912ed8dac8978c4bab43977d214e435b95e6fa5e71d78c3902aecd3b3d906b",
+      "fixed_rgb_sha256": "57fb3bd33feb9038bfc98630fce7929e215ec0800c482c30fc6c7d3cc6f8f497"
+    },
+    {
+      "index": 25,
+      "file": "frame-25.png",
+      "time_us": 1557595204699745,
+      "history_us": [
+        1557595204299650,
+        1557595204399672,
+        1557595204499693,
+        1557595204599716
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "faf762b1e15fe21766ebf712b86f20f1e72877ff5207ee87430462306f20d40f",
+      "fixed_rgb_sha256": "c08ef892aed7cec7547e93c1ba2730efa9ed4b7cd1a1a1ff9e580db985b205ef"
+    },
+    {
+      "index": 26,
+      "file": "frame-26.png",
+      "time_us": 1557595204799770,
+      "history_us": [
+        1557595204399672,
+        1557595204499693,
+        1557595204599716,
+        1557595204699745
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "08a8f9aea4d7c0e74a610e8405b12a2f0f666c6ac097bfa55163e3a575f94a82",
+      "fixed_rgb_sha256": "b3a9bc52cc9509b65ed441892973fd234555b46460e2983560f4fd90d7149e44"
+    },
+    {
+      "index": 27,
+      "file": "frame-27.png",
+      "time_us": 1557595204899788,
+      "history_us": [
+        1557595204499693,
+        1557595204599716,
+        1557595204699745,
+        1557595204799770
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "777ecac13633bab533d01183419a0e43d27ba0a3989d28351753aff3e6692927",
+      "fixed_rgb_sha256": "c60885c0e67e4f8cb08c805fc96b1f616ab23ce47a8bc212f49e661ea7e68a5e"
+    },
+    {
+      "index": 28,
+      "file": "frame-28.png",
+      "time_us": 1557595204999801,
+      "history_us": [
+        1557595204599716,
+        1557595204699745,
+        1557595204799770,
+        1557595204899788
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "e0174975835fba7e696860cefca432182e4880881ffd0cdf1d11b3575df14ccb",
+      "fixed_rgb_sha256": "124c19c5745f80dcedaaaf1a8f282b81a2c0c325959f56e38d57a7177c94850f"
+    },
+    {
+      "index": 29,
+      "file": "frame-29.png",
+      "time_us": 1557595205099812,
+      "history_us": [
+        1557595204699745,
+        1557595204799770,
+        1557595204899788,
+        1557595204999801
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "68e1d01665733e34128a0fa132d299fcffa5f0604dd65616029390c5c478ca97",
+      "fixed_rgb_sha256": "a9d093571b031d93093cecea58c991efb7e93fdd342d6c310141cc494b4d5d32"
+    },
+    {
+      "index": 30,
+      "file": "frame-30.png",
+      "time_us": 1557595205199813,
+      "history_us": [
+        1557595204799770,
+        1557595204899788,
+        1557595204999801,
+        1557595205099812
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "b15bb176b22679094349bd60e792c689c14cd95e024ef7c225418ced625179b9",
+      "fixed_rgb_sha256": "970145b0c9902968290d838a9e3724ccfa52c5efe9f97a0ac7e2e644971310b2"
+    },
+    {
+      "index": 31,
+      "file": "frame-31.png",
+      "time_us": 1557595205299818,
+      "history_us": [
+        1557595204899788,
+        1557595204999801,
+        1557595205099812,
+        1557595205199813
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "12c97f17aa2bac3483adfcbf8ef223de318b133464fdb706cf50b0103e0e1d03",
+      "fixed_rgb_sha256": "c8ff20f37e055e0857bc626c273050efcf68f540c812ebae3a1a654fb21adafc"
+    },
+    {
+      "index": 32,
+      "file": "frame-32.png",
+      "time_us": 1557595205399839,
+      "history_us": [
+        1557595204999801,
+        1557595205099812,
+        1557595205199813,
+        1557595205299818
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "d70e7faefe445392b90087492ec4632d1ce7847d28864a08ef54a16aeb2da48a",
+      "fixed_rgb_sha256": "2e489a71227f388d3dcf6e7150f6b9d8afa066f6de43897e0dab7b0789c6f9a3"
+    },
+    {
+      "index": 33,
+      "file": "frame-33.png",
+      "time_us": 1557595205499862,
+      "history_us": [
+        1557595205099812,
+        1557595205199813,
+        1557595205299818,
+        1557595205399839
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "c66fcaded30bc54ec5cf38421b0f01a0ee94e98c9ff891003caeee461e83f978",
+      "fixed_rgb_sha256": "3efff1df557a80b74d964ab60adf6d5ce7689b2860948272da48e142b3805f96"
+    },
+    {
+      "index": 34,
+      "file": "frame-34.png",
+      "time_us": 1557595205599879,
+      "history_us": [
+        1557595205199813,
+        1557595205299818,
+        1557595205399839,
+        1557595205499862
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "58e278133ca1719db92d1d590e3928aaea541d5e4061bd1e011b62be836f02aa",
+      "fixed_rgb_sha256": "ff354ae95cbba5204ab50ac80503dbc9faefaa7233b7166de41604baadc92be1"
+    },
+    {
+      "index": 35,
+      "file": "frame-35.png",
+      "time_us": 1557595205699908,
+      "history_us": [
+        1557595205299818,
+        1557595205399839,
+        1557595205499862,
+        1557595205599879
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "236ee1705478f84c4ab04c4e3da51693e25ac394535146a74d4c8d7148aa5c4f",
+      "fixed_rgb_sha256": "d6cc4ce6382ed01404431db4d6ea04830508c89a871c8eb8536af37e8b990b47"
+    },
+    {
+      "index": 36,
+      "file": "frame-36.png",
+      "time_us": 1557595205799937,
+      "history_us": [
+        1557595205399839,
+        1557595205499862,
+        1557595205599879,
+        1557595205699908
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "3bc61d317932445e8b1eeb4c931b33bf935ce21b41510a00b303094f6f3126e5",
+      "fixed_rgb_sha256": "b1f8497c3f1f07ead6b30362011b5ea92a425abb105698fdec4a6fb88a4f8b75"
+    },
+    {
+      "index": 37,
+      "file": "frame-37.png",
+      "time_us": 1557595205899965,
+      "history_us": [
+        1557595205499862,
+        1557595205599879,
+        1557595205699908,
+        1557595205799937
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "ce485e877f149ed95aa96498f0208ede28931e1c25c1c8872786356e9c77e3c5",
+      "fixed_rgb_sha256": "511aaf0dde55cbf07ed09b8d2aaf8199b9b95d1ee4405c425ff443481b7337d0"
+    },
+    {
+      "index": 38,
+      "file": "frame-38.png",
+      "time_us": 1557595205999999,
+      "history_us": [
+        1557595205599879,
+        1557595205699908,
+        1557595205799937,
+        1557595205899965
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "710c9c0ada32bfbeb354c0189879873425c9f4a0eb7dc158f2d3c3dcb10563bc",
+      "fixed_rgb_sha256": "d9ba2b17f63e70de16054a21cff04076fefeb46dac313f6df9e7f5a871b7d0db"
+    },
+    {
+      "index": 39,
+      "file": "frame-39.png",
+      "time_us": 1557595206100039,
+      "history_us": [
+        1557595205699908,
+        1557595205799937,
+        1557595205899965,
+        1557595205999999
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "f0b8683e618095ef06f786f4d49234195039585e8e1ba220e4921d19fa631609",
+      "fixed_rgb_sha256": "4641b2bab481222f020d72a34784ba4025df2674e70c60b3883c63522213b204"
+    },
+    {
+      "index": 40,
+      "file": "frame-40.png",
+      "time_us": 1557595206200078,
+      "history_us": [
+        1557595205799937,
+        1557595205899965,
+        1557595205999999,
+        1557595206100039
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "b7b3e82fea5c8886c02df20f7ee1d4d6d5803eb97a841a317d873520ac6890fa",
+      "fixed_rgb_sha256": "a059813ce29205ad7a3080ca24be7b00904d42a48c8973a469975866d940b260"
+    },
+    {
+      "index": 41,
+      "file": "frame-41.png",
+      "time_us": 1557595206300126,
+      "history_us": [
+        1557595205899965,
+        1557595205999999,
+        1557595206100039,
+        1557595206200078
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "7ce44603b80a4d38f8369a9f1287aa0fa1b104601384a88d6f615042bd2214af",
+      "fixed_rgb_sha256": "4204b4dedeac17cf8f5f9e1b7969cb3b8a7644bb884b569245798829ef9afc3a"
+    },
+    {
+      "index": 42,
+      "file": "frame-42.png",
+      "time_us": 1557595206400180,
+      "history_us": [
+        1557595205999999,
+        1557595206100039,
+        1557595206200078,
+        1557595206300126
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "dbef8da75067458674307a683c18fe54033f0478bd7396b2fd792a63b01aa947",
+      "fixed_rgb_sha256": "dd2357bd15d928507ad42ffdd98f1cac5646cc8e82adaa1b164c1c3280e8ed9b"
+    },
+    {
+      "index": 43,
+      "file": "frame-43.png",
+      "time_us": 1557595206500236,
+      "history_us": [
+        1557595206100039,
+        1557595206200078,
+        1557595206300126,
+        1557595206400180
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "d09f4e52f47b8773cb53f0c178f81c11ca921a5f0b694f9503c0a8aee55dd6f2",
+      "fixed_rgb_sha256": "04151d44b0ed54d5b3bb5b3d403fe7fc5a3f7dd35451316d974342d0bb2ae19d"
+    },
+    {
+      "index": 44,
+      "file": "frame-44.png",
+      "time_us": 1557595206600289,
+      "history_us": [
+        1557595206200078,
+        1557595206300126,
+        1557595206400180,
+        1557595206500236
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "83a934b78324bd9b2cd6778dee3d211b2226c074b1ac72221947b23a7faa42db",
+      "fixed_rgb_sha256": "ff6541c2ddccd18eaec27376a7c9d106a77c9dec985a28c446f5e56ffc93eb01"
+    },
+    {
+      "index": 45,
+      "file": "frame-45.png",
+      "time_us": 1557595206700345,
+      "history_us": [
+        1557595206300126,
+        1557595206400180,
+        1557595206500236,
+        1557595206600289
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "e9e48006b008c0166e5752a361f8d524a3e4b3d1f26cebf14b1fff07cc389b2a",
+      "fixed_rgb_sha256": "3f839ed8ebb89ab79af14560604b523791453cd86f7c3b3a82ed65790e515d00"
+    },
+    {
+      "index": 46,
+      "file": "frame-46.png",
+      "time_us": 1557595206800391,
+      "history_us": [
+        1557595206400180,
+        1557595206500236,
+        1557595206600289,
+        1557595206700345
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "68f851b05d7742fd6643d86f6be3806a81af468889597b95ff13c14003be88b2",
+      "fixed_rgb_sha256": "d6153ab11ca6bf45f872a97f1bddfb86d500296353a8a64bad530a94a7b51b30"
+    },
+    {
+      "index": 47,
+      "file": "frame-47.png",
+      "time_us": 1557595206900431,
+      "history_us": [
+        1557595206500236,
+        1557595206600289,
+        1557595206700345,
+        1557595206800391
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "f2a8d99e73759ab80ebb741d90985b8b81878f86b65a2c03218ec57db1ba19ee",
+      "fixed_rgb_sha256": "2c8ce8bb933375c0f9cf831a0e501671add505e2034f95fcd7d291519801a473"
+    },
+    {
+      "index": 48,
+      "file": "frame-48.png",
+      "time_us": 1557595207000471,
+      "history_us": [
+        1557595206600289,
+        1557595206700345,
+        1557595206800391,
+        1557595206900431
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "001d241642b8d1442a1248e0d879a9d4640ad572c9b87ce1915a2fdbe5fc224c",
+      "fixed_rgb_sha256": "db206ca1da2ad456c21cc5e9d849499c35c09fab8d221c8ef226f81687316266"
+    },
+    {
+      "index": 49,
+      "file": "frame-49.png",
+      "time_us": 1557595207100470,
+      "history_us": [
+        1557595206700345,
+        1557595206800391,
+        1557595206900431,
+        1557595207000471
+      ],
+      "cameras": 6,
+      "input_rgb_sha256": "d59f1f643c2a84194d335c016163fe2d37f57833cb938adf1b635a1e7ebd4584",
+      "fixed_rgb_sha256": "b02d80d0040250effbc37ee87b162a138353b7dbd0780d18b88bd98b9a054d06"
+    }
+  ]
+}

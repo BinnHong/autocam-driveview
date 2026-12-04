@@ -1,0 +1,12 @@
+__pycache__/
+.venv/
+*.pyc
+.sample/
+.models/
+.ruff_cache/
+work/
+.env
+.env.*
+tools/fixer_cpu/cosmos/
+tools/fixer_cpu/dit_cpu.py
+tools/fixer_cpu/weights/
