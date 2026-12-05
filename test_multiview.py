@@ -71,6 +71,20 @@ class MultiviewTest(unittest.TestCase):
         add_road_photographs(frame, pts, distance, distance, weight, np.zeros((4, 3)))
         self.assertFalse(weight.any())
 
+    def test_an_adjacent_historical_return_cannot_supply_a_missing_source_cell(self):
+        raw = np.full((8, 8), 3.0)
+        raw[4, 4] = np.inf
+        history = RoadHistory()
+        history.attach(replace(self.frame, visibility=(raw,)), RigidTransform.identity())
+        frame = replace(self.frame, timestamp_us=200_000)
+        history.attach(frame, RigidTransform.identity())
+        pts = np.array([[4., 0., 0.]])
+        distance = np.ones((1, 1))
+        weight = np.zeros(1)
+        add_road_photographs(frame, pts, distance, distance, weight, np.zeros((1, 3)),
+                             eligible_road=np.ones((1, 1), dtype=bool))
+        self.assertEqual(weight[0], 0)
+
     def test_vehicle_returns_are_unsmoothed_causal_and_require_a_current_detection(self):
         side, height = np.meshgrid(np.arange(-.6, .61, .2), np.arange(.55, 1.4, .2))
         body = np.column_stack([np.full(side.size, 12.), side.ravel(), height.ravel()])

@@ -8,10 +8,12 @@ from scipy.ndimage import (
     distance_transform_edt,
     gaussian_filter,
     map_coordinates,
+    maximum_filter,
     minimum_filter,
 )
 from scipy.spatial import cKDTree
 
+from evidence import EGO, LIDAR, MATTE, PHOTO
 from completion import complete_image
 from surfaces import draw_vehicle, road_plane, scan_depth
 
@@ -133,7 +135,7 @@ def reconstruct(timestamp_us, xyz, intensity, cameras):
     )
 
 
-def _point_layer(scene, project, size, measured_only):
+def _point_layer(scene, project, size, measured_only, *, spread=True):
     w, h = size
     count = scene.returns if measured_only else len(scene.xyz)
     screen = project(scene.xyz[:count])
@@ -148,13 +150,14 @@ def _point_layer(scene, project, size, measured_only):
     order = np.argsort(screen[ids, 2], kind="stable")
     ranks = np.full((h, w), len(ids), dtype="i4")
     np.minimum.at(ranks, (xy[order, 1], xy[order, 0]), np.arange(len(ids), dtype="i4"))
-    ranks = minimum_filter(ranks, size=3)
+    if spread:
+        ranks = minimum_filter(ranks, size=3)
     colors = np.vstack([scene.rgb[ids[order]], [35, 42, 48]]).astype("u1")
     depths = np.append(screen[ids[order], 2], np.inf).astype("f4")
     return colors[ranks], depths[ranks]
 
 
-def _photograph(camera, visibility, positions, measured, *, historical=False, angle_power=10):
+def _photograph(camera, visibility, positions, measured, *, historical=False, angle_power=10, confirm_depth=False):
     """Sample a calibrated photograph and give reliable, central pixels more weight."""
     local = camera.camera_to_ego.inv().apply(positions)
     ids = np.flatnonzero(local[:, 2] > 0.1)
@@ -198,9 +201,13 @@ def _photograph(camera, visibility, positions, measured, *, historical=False, an
         weight *= np.clip((side - 0.13) / 0.1, 0, 1)
     weight *= np.clip((h * bottom - uv[:, 1]) / (h * 0.07), 0, 1)
     # A point behind a nearer return in the source image has no trustworthy texture there.
+    if confirm_depth and visibility is None:
+        weight[:] = 0
     if visibility is not None:
         front = visibility[y // 12, x // 12]
-        if historical:
+        if confirm_depth:
+            hidden = ~np.isfinite(front) | (abs(front - ranges) > 0.35 + 0.05 * ranges)
+        elif historical:
             hidden = ~np.isfinite(front) | (front * 1.06 + .35 < ranges)
         else:
             # Coarse source cells mix surfaces at silhouettes. Allow more
@@ -224,7 +231,7 @@ class PhotoProjection:
     rgb: np.ndarray
 
 
-def project_photos(scene, project, rays, eye):
+def project_photos(scene, project, rays, eye, *, observed=False):
     """Project current and causal historical photographs onto a calibrated view."""
     h, w = rays.shape[:2]
     xyz = scene.xyz[: scene.returns]
@@ -269,14 +276,40 @@ def project_photos(scene, project, rays, eye):
     world = (eye + rays * distance[:, :, None]).reshape(-1, 3)
     total = np.zeros(h * w, "f4")
     rgb = np.zeros((h * w, 3), "f4")
+    # For observed output a proxy plane or distant shell alone cannot support RGB.
+    eligible = np.flatnonzero(measured) if observed else None
+    positions = world[eligible] if observed else world
     for camera, visibility in zip(scene.cameras, scene.visibility):
-        ids, weight, sampled = _photograph(camera, visibility, world, measured.ravel())
-        rgb[ids] += sampled * weight[:, None]
-        total[ids] += weight
+        ids, weight, sampled = _photograph(
+            camera, visibility, positions, None if observed else measured.ravel(), confirm_depth=observed
+        )
+        if observed:
+            # Use a single depth-confirmed exposure. Mixing moving silhouettes
+            # photographed at different times can draw the same vehicle twice.
+            ids = eligible[ids]
+            better = (weight > 0.015) & (weight > total[ids])
+            ids, weight = ids[better], weight[better]
+            rgb[ids] = sampled[better] * weight[:, None]
+            total[ids] = weight
+        else:
+            rgb[ids] += sampled * weight[:, None]
+            total[ids] += weight
     if scene.history and scene.plane is not None:
         from multiview import add_road_photographs
 
-        add_road_photographs(scene, world, distance, ground, total, rgb)
+        road_candidates = None
+        if observed:
+            # A small scan gap may borrow a real historical road observation
+            # only next to current measured pavement, away from nearer silhouettes.
+            near_depth = minimum_filter(depth, size=7)
+            road = np.isfinite(ground) & measured
+            road[road] = abs(depth[road] - ground[road]) < 0.35 + 0.01 * ground[road]
+            near_road = maximum_filter(road, size=9)
+            road_candidates = (total.reshape(h, w) == 0) & (road | (
+                ~measured & near_road & (distance == ground)
+                & (near_depth + 0.35 + 0.03 * distance >= distance)
+            ))
+        add_road_photographs(scene, world, distance, ground, total, rgb, eligible_road=road_candidates)
     total = total.reshape(h, w)
     rgb = rgb.reshape(h, w, 3) / np.maximum(total[:, :, None], 1e-8)
     return PhotoProjection(surfaces, depth, ground, distance, world, total, rgb)
@@ -398,11 +431,13 @@ def _environment_light(cameras):
 
 
 def render(
-    scene, yaw=0.0, elevation=DEFAULT_ELEVATION, size=(960, 600), style="photo",
-    *, eye_position=None,
+    scene, yaw=0.0, elevation=DEFAULT_ELEVATION, size=(960, 600), style="observed",
+    *, eye_position=None, return_evidence=False,
 ):
     """Render a virtual view, optionally positioning the eye in ego coordinates."""
-    if eye_position is not None and style not in ("photo", "points"):
+    if return_evidence and style != "observed":
+        raise ValueError("Evidence labels are available for the observed view")
+    if eye_position is not None and style not in ("observed", "photo", "points"):
         raise ValueError("Explicit camera position requires a photo or point view")
     if style == "scan":
         from sensor_views import render_scan
@@ -446,21 +481,43 @@ def render(
             ]
         ).astype("f4")
 
-    if style not in ("photo", "points"):
+    if style not in ("observed", "photo", "points"):
         raise ValueError("Unknown render style")
-    image, depth = _point_layer(scene, project, size, measured_only=style == "points")
-    if style == "photo" and scene.cameras and scene.returns >= 40:
+    observed = style == "observed"
+    if observed:
+        image = np.full((h, w, 3), MATTE, dtype="u1")
+        depth = np.full((h, w), np.inf, dtype="f4")
+        labels = np.zeros((h, w), dtype="u1")
+        if not scene.cameras:
+            points, depth = _point_layer(scene, project, size, measured_only=True, spread=False)
+            hits = np.isfinite(depth)
+            image[hits] = points[hits]
+            labels[hits] = LIDAR
+    else:
+        image, depth = _point_layer(scene, project, size, measured_only=style == "points")
+    if scene.cameras and (observed or (style == "photo" and scene.returns >= 40)):
         y, x = np.ogrid[:h, :w]
         rays = (
             forward
             + (x - w * 0.5)[:, :, None] * right / focal
             - (y - h * 0.53)[:, :, None] * up / focal
         )
-        image, depth = _photo_layer(scene, project, rays, eye, image, depth)
-        if getattr(scene, "vehicle_points", {}):
-            from vehicle_surfaces import paint_vehicle_surfaces
+        if observed:
+            photo = project_photos(scene, project, rays, eye, observed=True)
+            confirmed = photo.weight > 0.015
+            image[confirmed] = np.rint(photo.rgb[confirmed]).clip(0, 255).astype("u1")
+            labels[confirmed] = PHOTO
+            depth = np.where(confirmed, photo.distance, photo.depth).astype("f4")
+        else:
+            image, depth = _photo_layer(scene, project, rays, eye, image, depth)
+            if getattr(scene, "vehicle_points", {}):
+                from vehicle_surfaces import paint_vehicle_surfaces
 
-            paint_vehicle_surfaces(scene, project, rays, eye, image, depth)
+                paint_vehicle_surfaces(scene, project, rays, eye, image, depth)
     light = _environment_light(scene.cameras) if scene.cameras else None
+    before_ego = depth.copy() if return_evidence else None
     draw_vehicle(project, eye, depth, image, light)
+    if return_evidence:
+        labels[depth < before_ego] = EGO
+        return Image.fromarray(image), labels
     return Image.fromarray(image)

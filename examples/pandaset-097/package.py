@@ -30,6 +30,8 @@ def pixel_digest(path):
 
 def package(source, fixed, output):
     sensors = json.loads((source / "sensors.json").read_text())
+    if sensors.get("style", "photo") != "photo":
+        raise ValueError("The original Fixer demo uses render_clip.py --style photo")
     inputs = source_frames(source)
     if (sensors["dataset"], sensors["clip_id"], sensors["first_spin"]) != (
         "pandaset",

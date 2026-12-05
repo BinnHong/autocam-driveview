@@ -14,6 +14,7 @@ class RoadObservation:
     pose: object
     cameras: tuple
     visibility: tuple
+    confirmed_visibility: tuple
     surface: cKDTree
     vehicle_points: dict = field(default_factory=dict)
 
@@ -50,18 +51,26 @@ class RoadHistory:
         nearest = tuple(
             None if d is None else minimum_filter(d, size=3) for d in frame.visibility
         )
+        # A neighbouring return may veto a road sample at an occlusion edge.
+        # Only the actual source cell can supply its depth.
+        confirmed = tuple(
+            None if raw is None else np.where(front + 0.35 + 0.05 * front >= raw, raw, np.inf)
+            for raw, front in zip(frame.visibility, nearest)
+        )
         self.frames.append(
-            RoadObservation(frame.timestamp_us, pose, frame.cameras, nearest, tree, frame.vehicle_points)
+            RoadObservation(frame.timestamp_us, pose, frame.cameras, nearest, confirmed, tree, frame.vehicle_points)
         )
 
 
-def add_road_photographs(scene, positions, distance, ground, total, rgb):
+def add_road_photographs(scene, positions, distance, ground, total, rgb, *, eligible_road=None):
     """Add supported past RGB to the current weighted sums before visual completion."""
     from reality import _photograph
 
     plane = scene.plane
     dz = positions[:, 2] - positions[:, :2] @ plane[:2] - plane[2]
     near = (abs(positions[:, :2]) < 20).all(axis=1)
+    if eligible_road is not None:
+        near &= eligible_road.ravel()
     candidates = np.flatnonzero(
         near
         & (total < 0.18)
@@ -93,11 +102,12 @@ def add_road_photographs(scene, positions, distance, ground, total, rgb):
         ids = candidates[eligible]
         geometry = np.clip((0.45 - dist[eligible]) / 0.17, 0, 1)
         age = (scene.timestamp_us - entry.timestamp_us) / 1e6
-        for camera, front in zip(entry.cameras, entry.visibility):
+        visibility = entry.visibility if eligible_road is None else entry.confirmed_visibility
+        for camera, front in zip(entry.cameras, visibility):
             if front is None:
                 continue
             i, w, sample = _photograph(
-                camera, front, local[eligible], None, historical=True
+                camera, front, local[eligible], None, historical=True, confirm_depth=eligible_road is not None
             )
             w = (
                 np.maximum(w - 0.018, 0)

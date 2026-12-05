@@ -4,7 +4,7 @@
 
 The files in `media/` are adaptations of **PandaSet**, sequence 097, by **Scale AI, Inc. and Hesai Photonics Technology Co., Ltd.** The sequence includes its own Dataset Terms of Use. They grant CC BY 4.0 with additional terms on privacy, publicity and other matters. Those terms apply to data derived from the dataset. Retain the attribution, link to the license, terms and description of changes when sharing the example. The licensors have not endorsed this project. [Original project](https://github.com/scaleapi/pandaset-devkit) · [Dataset copy used](https://huggingface.co/datasets/georghess/pandaset/tree/e2e123aea3b3132c67f4b395ec6120f63e190271) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Sequence terms](licenses/PandaSet-Terms.txt)
 
-Changes to the example include transforming LiDAR and images from six cameras to an elevated forward-facing view, combining observations from successive scans, drawing an original unbranded hatchback, and applying Fixer to each frame. The preview is resized and color-quantized. The project supplies its contributions to the distributed demo media under CC BY 4.0 subject to the source dataset terms.
+Changes to the example include transforming LiDAR and images from six cameras to an elevated forward-facing view, combining observations from successive scans, and drawing an original unbranded hatchback. The observed version marks unsupported regions in gray. The completed version fills gaps and applies Fixer to each frame. The comparison resizes and labels both versions. The GIF preview is resized and color-quantized. The project supplies its contributions to the distributed demo media under CC BY 4.0 subject to the source dataset terms.
 
 ## Software and model weights
 

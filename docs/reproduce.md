@@ -1,6 +1,6 @@
 # Reproduce the five-second city drive
 
-[English overview](../README.md) · [한국어 사용 안내](../README.ko.md) · [Release video](../media/urban-D-fixer.mp4)
+[English overview](../README.md) · [한국어 사용 안내](../README.ko.md) · [Same-drive comparison](../media/urban-comparison.mp4)
 
 ## Recording and geometry
 
@@ -12,7 +12,7 @@
 | Cameras | Front, front-left, front-right, left, right and back |
 | D view | Yaw 0°, downward pitch 29.5167°, height 6.80 m above road, distance 7.60 m behind the rendered rear bumper |
 | Output | 50 frames, 960 × 600, 10 fps, H.264, YUV 4:2:0, 5.00 s |
-| Enhancement | NVIDIA Fixer V2, one pass per frame, timestep 250, 1024 × 576, no flow stabilization |
+| Enhancement in the completed video | NVIDIA Fixer V2, one pass per frame, timestep 250, 1024 × 576, no flow stabilization |
 
 PandaSet stores points in world coordinates. Its local rig uses right, forward and up axes. The renderer uses forward, left and up. The adapter reads the provided per-sensor poses, selects the latest available image for each camera and takes LiDAR returns in the 100 ms ending at the packet timestamp. A frame can therefore contain slightly different exposure times. Moving vehicles and newly revealed surfaces are the most common sources of visible ghosting. Each output has four historical observations, about 0.4 s between the oldest and newest scan timestamps. Successive LiDAR timestamps in the selected segment are 99.939 to 100.056 ms apart.
 
@@ -20,7 +20,26 @@ The example downloader reads selected ZIP members from a pinned copy of the data
 
 ## Render the sensor frames
 
-From the repository root, complete the install, fetch and render commands in the [README](../README.md#run). `completion.py` fetches and verifies the YOLOX-S and LaMa ONNX files. Use an empty destination for each render. `work/D/sensors.json` is written after the full segment completes.
+Run the README commands to generate the default observed D sequence in `work/D`. This mode requires no neural weights. Keep the numbered RGB frames together with their lossless `evidence/` PNGs and `sensors.json`. The RGB value for unknown pixels is (40, 40, 40) before H.264 encoding. The single-channel masks use 0 for unknown, 1 for photo-supported, 2 for the virtual ego vehicle and 3 for individual intensity returns on LiDAR-only input.
+
+Use an empty output directory for each render. To reproduce the completed video, download the optional verified model files and render the same camera pose and timestamps using `--style photo`. The Fixer examples below use this directory.
+
+```sh
+.venv/bin/python completion.py
+.venv/bin/python render_clip.py work/data/097 097 work/D-completed --dataset pandaset --first-spin 30 --frames 50 --style photo
+```
+
+To enhance an observed run, pass `work/D` as the input to both Fixer and the encoder. Corrected pixels are composited inside the photo-supported mask. The encoder reapplies the current mask after optional stabilization. Keep the lossless masks for analysis because video compression can change the color at an edge.
+
+## Evaluate the observed view
+
+```sh
+.venv/bin/python examples/pandaset-097/evaluate_observed.py work/data/097 work/D
+```
+
+Across all 50 D frames, 30.83% of pixels carried projected photo color, 66.56% remained unknown and 2.61% belonged to the ego overlay. The label changed at 11.70% of comparable pixel positions between adjacent frames, excluding the ego car in either frame. This includes genuine motion of the scene through the image and changes in sensor coverage. Mask boundaries can still flicker.
+
+For a check against a real camera, the evaluator removes every front-camera image from the current and historical inputs, then predicts its view using the other five cameras. On spins 30, 55 and 79 it scores the upper two thirds of the held-out image at half resolution (960 × 360). The observed pipeline accepted 16.33% of that grid. RGB mean absolute error on those same pixels was 24.24 out of 255 for both the observed projection and the previous blended projection before gap filling. These measurements cover one sequence and three front-camera exposures. The elevated virtual camera has no recorded reference.
 
 ## Apply Fixer on a CPU
 
@@ -31,8 +50,8 @@ python3.12 -m venv tools/fixer_cpu/.venv
 tools/fixer_cpu/.venv/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0+cpu'
 tools/fixer_cpu/.venv/bin/python -m pip install 'numpy==2.5.5' 'Pillow==13.0.0' 'einops==0.8.2' 'huggingface-hub==2.5.0'
 tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/prepare.py
-tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/run.py work/D work/fixed --all --threads 1
-.venv/bin/python fixer_video.py work/D work/urban-D-fixer.mp4 --fixed-frames work/fixed --fps 10
+tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/run.py work/D-completed work/fixed --all --threads 1
+.venv/bin/python fixer_video.py work/D-completed work/urban-D-fixer.mp4 --fixed-frames work/fixed --fps 10
 ```
 
 The release used parallel workers, each with one inference thread. Directory mode supports `--workers N --worker I` with a unique index from zero to N−1 for each process. The workers may share an output folder for the same input and settings. Each completed PNG has a checksum receipt. Rerunning a partition reuses frames whose inputs, settings, weights and output checksums match. The adapter uses the full Fixer transformer and fine-tuned tokenizer with PyTorch attention. The model's empty text conditioning permits skipping the bias-free cross-attention output. No training is required. [Fixer model card](https://huggingface.co/nvidia/Fixer/blob/ca20a25b55baa15dfc557db4c9b99168da8c2e14/README.md)
@@ -42,7 +61,7 @@ The release used parallel workers, each with one inference thread. Directory mod
 Set up the official Fixer inference environment, check out revision `b39dfcaf4eeec90dc943b057ff368c16252c6c6e`, and place the checkpoint and base assets at the paths expected by that checkout. The wrapper invokes the upstream script in its own environment. GPU and CPU kernels can produce different pixels. [Upstream repository](https://github.com/nv-tlabs/Fixer/tree/b39dfcaf4eeec90dc943b057ff368c16252c6c6e)
 
 ```sh
-.venv/bin/python fixer_video.py work/D work/urban-D-fixer.mp4 \
+.venv/bin/python fixer_video.py work/D-completed work/urban-D-fixer.mp4 \
   --fixer-repo /path/to/Fixer --model-python /path/to/fixer-environment/bin/python \
   --checkpoint /path/to/Fixer/models/pretrained/pretrained_fixer.pkl --fps 10
 ```
@@ -58,7 +77,7 @@ The manifest gives the input spin, output timing, histories and pixel hashes for
 To build all three release assets from a full run using the CPU settings above, install the FFmpeg command-line tool and run the packaging script. It verifies each encoded frame against the corrected PNG, writes the checksum manifest and creates the animated preview.
 
 ```sh
-.venv/bin/python examples/pandaset-097/package.py work/D work/fixed work/media
+.venv/bin/python examples/pandaset-097/package.py work/D-completed work/fixed work/media
 ```
 
 For the released sequence, all 50 decoded presentation times match the 0.1 s grid. The largest frame-average RGB difference between the H.264 decode and its corresponding lossless Fixer PNG was 1.71 on a 0–255 scale. This measures encoding loss. The elevated camera has no directly recorded reference image. Repackaging the same corrected PNGs produced byte-identical MP4 and GIF files.

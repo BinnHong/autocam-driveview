@@ -5,21 +5,32 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+import numpy as np
+from PIL import Image
+
+from evidence import PHOTO
 from multiview import RoadHistory
 from pai import clip_packets
 from perception import Perception
 from reality import D_ELEVATION, d_view_eye, reconstruct, render
 
 
-def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai"):
+def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai", style="observed"):
     history_length = 4
-    if first_spin < history_length or count < 1:
-        raise ValueError("Provide four earlier spins and at least one output frame")
+    if first_spin < 0 or count < 1:
+        raise ValueError("Provide a nonnegative first spin and at least one output frame")
+    if style not in ("observed", "photo"):
+        raise ValueError("Choose observed or photo")
+    if style == "photo" and first_spin < history_length:
+        raise ValueError("The completed photo sequence requires four earlier spins")
+    warmup = min(first_spin, history_length)
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError(f"Use an empty output directory: {output}")
+    if style == "observed":
+        (output / "evidence").mkdir()
     history = RoadHistory(history_length)
-    perception = Perception()
+    perception = Perception() if style == "photo" else None
     records = []
     reader = clip_packets
     if dataset == "pandaset":
@@ -27,27 +38,35 @@ def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai"
     packets = reader(
         directory,
         clip_id,
-        first_spin=first_spin - history_length,
+        first_spin=first_spin - warmup,
         stop_spin=first_spin + count,
     )
     for index, (time_us, xyz, intensity, cameras, pose) in enumerate(
-        packets, -history_length
+        packets, -warmup
     ):
         scene = reconstruct(time_us, xyz, intensity, cameras)
-        scene.driving = perception.update(
-            time_us, scene.xyz[: scene.returns], cameras, pose, scene.plane
-        )
+        if perception is not None:
+            scene.driving = perception.update(
+                time_us, scene.xyz[: scene.returns], cameras, pose, scene.plane
+            )
         history.attach(scene, pose)
         if index < 0:
             continue
         history_times = [entry.timestamp_us for entry, _ in scene.history]
-        if len(history_times) != history_length:
+        if style == "photo" and len(history_times) != history_length:
             raise ValueError(
                 f"Incomplete 0.4-second sensor history at {time_us} microseconds"
             )
         eye = d_view_eye(scene, 0, D_ELEVATION)
-        frame = render(scene, 0, D_ELEVATION, eye_position=eye)
         filename = f"frame-{index:02d}.png"
+        evidence = {}
+        if style == "observed":
+            frame, labels = render(scene, 0, D_ELEVATION, eye_position=eye, return_evidence=True)
+            # Publish the mask before its RGB frame so a streaming Fixer can never miss it.
+            Image.fromarray(labels).save(output / "evidence" / filename)
+            evidence = {"evidence": f"evidence/{filename}", "observed_photo_pixels": int(np.sum(labels == PHOTO))}
+        else:
+            frame = render(scene, 0, D_ELEVATION, style=style, eye_position=eye)
         with NamedTemporaryFile(
             dir=output, suffix=".png", delete_on_close=False
         ) as tmp:
@@ -60,12 +79,14 @@ def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai"
                 "time_us": time_us,
                 "history_us": history_times,
                 "cameras": len(cameras),
+                **evidence,
             }
         )
         print(f"{filename}  {time_us} us", flush=True)
     if len(records) != count:
         raise ValueError(f"Requested {count} frames, received {len(records)}")
     manifest = {
+        "style": style,
         "dataset": dataset,
         "clip_id": clip_id,
         "first_spin": first_spin,
@@ -84,6 +105,8 @@ if __name__ == "__main__":
     )
     parser.add_argument("--frames", required=True, type=int)
     parser.add_argument("--dataset", choices=("pai", "pandaset"), default="pai")
+    parser.add_argument("--style", choices=("observed", "photo"), default="observed",
+                        help="Depth-confirmed observations (default) or appearance completion")
     args = parser.parse_args()
     render_sequence(
         args.directory,
@@ -92,4 +115,5 @@ if __name__ == "__main__":
         args.first_spin,
         args.frames,
         args.dataset,
+        args.style,
     )

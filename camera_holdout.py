@@ -24,8 +24,9 @@ def target_grid(model):
     y, x = np.mgrid[:height, :width]
     native = np.stack((2 * x + 0.5, 2 * y + 0.5), axis=-1)
     with np.errstate(invalid="ignore", divide="ignore"):
-        rays = model.pixel2ray(native)
-    rays[(native == model.principal_point).all(axis=2)] = [0, 0, 1]
+        rays = model.pixel2ray(native.reshape(-1, 2)).reshape(height, width, 3)
+    if hasattr(model, "principal_point"):
+        rays[(native == model.principal_point).all(axis=2)] = [0, 0, 1]
     if not np.isfinite(rays).all() or np.min(rays[:, :, 2]) <= 0:
         raise ValueError("Holdout camera requires forward-facing calibrated rays")
     return rays / rays[:, :, 2:]
@@ -36,7 +37,8 @@ def target_view(model, local_rays, pose):
         local = pose.inv().apply(points)
         with np.errstate(invalid="ignore", divide="ignore"):
             uv = model.ray2pixel(local)
-        uv[(local[:, :2] == 0).all(axis=1)] = model.principal_point
+        if hasattr(model, "principal_point"):
+            uv[(local[:, :2] == 0).all(axis=1)] = model.principal_point
         return np.column_stack(((uv - 0.5) / 2, local[:, 2])).astype("f4")
 
     rays = local_rays @ pose.rotation.as_matrix().T
@@ -49,27 +51,16 @@ def source_agreement(scene, photo, *, grazing=False):
     world = photo.world[eligible]
     weighted = np.zeros((len(world), 3), dtype="f4")
     mass = np.zeros(len(world), dtype="f4")
-    ones = np.ones(len(world), dtype=bool)
     for camera, front in zip(scene.cameras, scene.visibility):
         if front is None or not len(world):
             continue
         ids, weight, color = _photograph(
-            camera, front, world, ones, angle_power=4 if grazing else 10
+            camera, front, world, None, angle_power=4 if grazing else 10, confirm_depth=True
         )
         use = weight > 0.015
         ids, weight, color = ids[use], weight[use], color[use]
-        local = camera.camera_to_ego.inv().apply(world[ids])
-        with np.errstate(invalid="ignore", divide="ignore"):
-            uv = camera.model.ray2pixel(local)
-        uv[(local[:, :2] == 0).all(axis=1)] = camera.model.principal_point
-        x, y = (uv / 12).astype(int).T
-        surface = front[y, x]
-        distance = np.linalg.norm(local, axis=1)
-        agree = np.isfinite(surface) & (
-            abs(surface - distance) <= 0.35 + 0.05 * distance
-        )
-        mass[ids[agree]] += weight[agree]
-        weighted[ids[agree]] += weight[agree, None] * color[agree]
+        mass[ids] += weight
+        weighted[ids] += color * weight[:, None]
     use = mass > 0
     overlap = np.zeros(photo.weight.size, dtype=bool)
     overlap[eligible[use]] = True

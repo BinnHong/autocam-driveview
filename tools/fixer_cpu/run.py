@@ -14,6 +14,9 @@ import torch
 from PIL import Image
 
 root = Path(__file__).resolve().parent
+sys.path.insert(0, str(root.parents[1]))
+from evidence import evidence_file, protect_evidence
+
 sys.path.insert(0, str(root / "cosmos"))
 from cosmos_predict2.module.denoiser_scaling import RectifiedFlowScaling
 from dit_cpu import DataType, MiniTrainDIT
@@ -142,7 +145,11 @@ def infer(parts, src, dst, res=(1024, 576)):
         .contiguous()
         .numpy()
     )
-    Image.fromarray(image).resize(im.size, Image.Resampling.BILINEAR).save(dst)
+    result = Image.fromarray(image).resize(im.size, Image.Resampling.BILINEAR)
+    mask = evidence_file(src)
+    if mask is not None:
+        result = Image.fromarray(protect_evidence(np.asarray(im), np.asarray(result), mask))
+    result.save(dst)
     print(src.name, round(time.monotonic() - t, 2), dst, flush=True)
 
 
@@ -154,6 +161,9 @@ def file_digest(path):
 def correct_frame(parts, source, output, settings):
     receipt = output.with_suffix(".json")
     signature = {"settings": settings, "input_sha256": file_digest(source)}
+    mask = evidence_file(source)
+    if mask is not None:
+        signature["evidence_sha256"] = file_digest(mask)
     if output.is_file() and receipt.is_file():
         try:
             previous = json.loads(receipt.read_text())

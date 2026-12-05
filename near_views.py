@@ -52,7 +52,7 @@ def render_set(scene, output):
             history = scene.history[-count:] if count else ()
             frame = replace(scene, history=history)
             eye = camera_position(frame, height, yaw)
-            render(frame, yaw, pitch, eye_position=eye).save(output / f"{name}.png")
+            render(frame, yaw, pitch, style="photo", eye_position=eye).save(output / f"{name}.png")
             timestamps = " ".join(str(e.timestamp_us) for e, _ in history)
             table.writerow(
                 (name, frame.timestamp_us, height, pitch, yaw, count, timestamps, *eye)

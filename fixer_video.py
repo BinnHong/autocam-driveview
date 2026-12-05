@@ -1,4 +1,4 @@
-"""Apply NVIDIA Fixer to an ordered D render and encode a 10 Hz comparison candidate."""
+"""Encode an ordered D render, optionally applying NVIDIA Fixer and stabilization."""
 
 import argparse
 import re
@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 import av
 import numpy as np
 from PIL import Image
+
+from evidence import evidence_file, protect_evidence
 
 
 def source_frames(folder):
@@ -111,10 +113,16 @@ def encode(frames, fixed_folder, target, fps, stabilize):
                     ):
                         raise ValueError(f"Resolution mismatch in {path.name}")
                     fixed = np.asarray(fixed_image.convert("RGB"))
-                    if stabilize:
+                    mask_path = evidence_file(path)
+                    if stabilize or mask_path is not None:
                         original = np.asarray(original_image.convert("RGB"))
+                    if mask_path is not None:
+                        fixed = protect_evidence(original, fixed, mask_path)
+                    if stabilize:
                         result = finish_pair(original, fixed, previous, cv2)
                         previous = (original, fixed)
+                        if mask_path is not None:
+                            result = protect_evidence(original, result, mask_path)
                     else:
                         result = fixed
                 if width % 2 or height % 2:
@@ -135,6 +143,9 @@ def main():
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
+        "--as-rendered", action="store_true", help="Encode the render directly without Fixer"
+    )
+    mode.add_argument(
         "--fixed-frames", type=Path, help="Existing Fixer PNGs with matching names"
     )
     mode.add_argument(
@@ -154,8 +165,9 @@ def main():
             "Use a positive fps and supply --checkpoint with --fixer-repo only"
         )
     frames = source_frames(args.frames)
-    if args.fixed_frames is not None:
-        encode(frames, args.fixed_frames, args.output, args.fps, args.stabilize)
+    if args.as_rendered or args.fixed_frames is not None:
+        corrected = args.frames if args.as_rendered else args.fixed_frames
+        encode(frames, corrected, args.output, args.fps, args.stabilize)
         return
     with TemporaryDirectory(prefix="fixer-frames-") as work:
         root = Path(work)
