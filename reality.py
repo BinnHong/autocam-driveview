@@ -13,7 +13,7 @@ from scipy.ndimage import (
 )
 from scipy.spatial import cKDTree
 
-from evidence import EGO, LIDAR, MATTE, PHOTO, ROAD_PHOTO
+from evidence import EGO, LIDAR, MATTE, NEAR_COMPLETED, PHOTO, ROAD_PHOTO
 from completion import complete_image
 from surfaces import draw_vehicle, road_plane, scan_depth
 
@@ -410,6 +410,8 @@ def _photo_layer(scene, project, rays, eye, points_rgb, points_depth):
     return np.clip(result, 0, 255).astype("u1"), depth
 
 
+DEFAULT_NEAR_RADIUS = 12.0
+EGO_CENTER_X = 1.26
 DEFAULT_ELEVATION = 17.0
 D_ELEVATION = 29.51667087056876  # Downward pitch of the selected D-H4 photograph.
 
@@ -419,7 +421,7 @@ def d_view_eye(scene, yaw, elevation):
     rear_x = -8.64
     ground_z = 0 if scene.plane is None else rear_x * scene.plane[0] + scene.plane[2]
     azimuth, pitch, base_pitch = np.deg2rad([yaw, elevation, D_ELEVATION])
-    centre_x = 1.26
+    centre_x = EGO_CENTER_X
     radius = (centre_x - rear_x) / np.cos(base_pitch)
     horizontal = radius * np.cos(pitch)
     return (
@@ -448,14 +450,43 @@ def _environment_light(cameras):
     return gaussian_filter(rgb.reshape(*lon.shape, 3), (1.4, 1.2, 0))
 
 
+def near_field(eye, rays, depth, ground, radius):
+    """Classify by horizontal distance to the ego center, using the ground only in depth gaps."""
+    if not np.isfinite(radius) or radius <= 0:
+        raise ValueError("Near radius must be a positive finite distance in metres")
+    distance = np.where(np.isfinite(depth), depth, ground)
+    valid = np.isfinite(distance) & (distance > 0)
+    near = np.zeros(distance.shape, dtype=bool)
+    relative_eye = eye[:2] - np.array([EGO_CENTER_X, 0.0])
+    xy = relative_eye + rays[valid, :2] * distance[valid, None]
+    near[valid] = np.hypot(xy[:, 0], xy[:, 1]) <= radius
+    return near
+
+
+def completed_layer(scene, project, rays, eye, size):
+    image, depth = _point_layer(scene, project, size, measured_only=False)
+    if scene.cameras and scene.returns >= 40:
+        image, depth = _photo_layer(scene, project, rays, eye, image, depth)
+        if scene.vehicle_points:
+            from vehicle_surfaces import paint_vehicle_surfaces
+
+            paint_vehicle_surfaces(scene, project, rays, eye, image, depth)
+    return image, depth
+
+
 def render(
-    scene, yaw=0.0, elevation=DEFAULT_ELEVATION, size=(960, 600), style="road",
-    *, eye_position=None, return_evidence=False,
+    scene, yaw=0.0, elevation=DEFAULT_ELEVATION, size=(960, 600), style="hybrid",
+    *, eye_position=None, return_evidence=False, near_radius=DEFAULT_NEAR_RADIUS, return_completion=False,
 ):
     """Render a virtual view, optionally positioning the eye in ego coordinates."""
-    if return_evidence and style not in ("road", "observed"):
-        raise ValueError("Evidence labels are available for the observed view")
-    if eye_position is not None and style not in ("road", "observed", "photo", "points"):
+    hybrid = style == "hybrid"
+    if return_completion and not (hybrid and return_evidence):
+        raise ValueError("Completion export requires a hybrid evidence mask")
+    if hybrid and (not np.isfinite(near_radius) or near_radius <= 0):
+        raise ValueError("Near radius must be a positive finite distance in metres")
+    if return_evidence and style not in ("hybrid", "road", "observed"):
+        raise ValueError("Evidence labels require hybrid, road, or observed mode")
+    if eye_position is not None and style not in ("hybrid", "road", "observed", "photo", "points"):
         raise ValueError("Explicit camera position requires a photo or point view")
     if style == "scan":
         from sensor_views import render_scan
@@ -499,47 +530,54 @@ def render(
             ]
         ).astype("f4")
 
-    if style not in ("road", "observed", "photo", "points"):
+    if style not in ("hybrid", "road", "observed", "photo", "points"):
         raise ValueError("Unknown render style")
-    observed = style in ("road", "observed")
-    if observed:
-        image = np.full((h, w, 3), MATTE, dtype="u1")
-        depth = np.full((h, w), np.inf, dtype="f4")
-        labels = np.zeros((h, w), dtype="u1")
-        if not scene.cameras:
-            points, depth = _point_layer(scene, project, size, measured_only=True, spread=False)
-            hits = np.isfinite(depth)
-            image[hits] = points[hits]
-            labels[hits] = LIDAR
-    else:
-        image, depth = _point_layer(scene, project, size, measured_only=style == "points")
-    if scene.cameras and (observed or (style == "photo" and scene.returns >= 40)):
+    rays = None
+    if scene.cameras and style != "points":
         y, x = np.ogrid[:h, :w]
         rays = (
             forward
             + (x - w * 0.5)[:, :, None] * right / focal
             - (y - h * 0.53)[:, :, None] * up / focal
         )
-        if observed:
-            photo = project_photos(
-                scene, project, rays, eye, observed=True, camera_road=(style == "road")
-            )
+    light = _environment_light(scene.cameras) if scene.cameras else None
+    completion = None
+    if style == "points":
+        image, depth = _point_layer(scene, project, size, measured_only=True)
+    elif style == "photo":
+        image, depth = completed_layer(scene, project, rays, eye, size)
+    else:
+        image = np.full((h, w, 3), 0 if hybrid else MATTE, dtype="u1")
+        labels = np.zeros((h, w), dtype="u1")
+        if not scene.cameras:
+            points, depth = _point_layer(scene, project, size, measured_only=True, spread=False)
+            hits = np.isfinite(depth)
+            image[hits] = points[hits]
+            labels[hits] = LIDAR
+        else:
+            photo = project_photos(scene, project, rays, eye, observed=True, camera_road=style != "observed")
             confirmed = photo.weight > 0.015
             image[confirmed] = np.rint(photo.rgb[confirmed]).clip(0, 255).astype("u1")
             labels[confirmed] = PHOTO
             if photo.road_photo is not None:
                 labels[photo.road_photo] = ROAD_PHOTO
             depth = np.where(confirmed, photo.distance, photo.depth).astype("f4")
-        else:
-            image, depth = _photo_layer(scene, project, rays, eye, image, depth)
-            if getattr(scene, "vehicle_points", {}):
-                from vehicle_surfaces import paint_vehicle_surfaces
-
-                paint_vehicle_surfaces(scene, project, rays, eye, image, depth)
-    light = _environment_light(scene.cameras) if scene.cameras else None
+            if hybrid:
+                appearance, surface_depth = completed_layer(scene, project, rays, eye, size)
+                near = near_field(eye, rays, surface_depth, photo.ground, near_radius)
+                image[near] = appearance[near]
+                depth[near] = surface_depth[near]
+                labels[near] = NEAR_COMPLETED
+                if return_completion:
+                    # Fixer must see the same full scene as the original completed render.
+                    draw_vehicle(project, eye, surface_depth, appearance, light)
+                    completion = Image.fromarray(appearance)
     before_ego = depth.copy() if return_evidence else None
     draw_vehicle(project, eye, depth, image, light)
+    result = Image.fromarray(image)
     if return_evidence:
         labels[depth < before_ego] = EGO
-        return Image.fromarray(image), labels
-    return Image.fromarray(image)
+        if return_completion:
+            return result, labels, result if completion is None else completion
+        return result, labels
+    return result

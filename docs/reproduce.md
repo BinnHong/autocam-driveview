@@ -1,6 +1,6 @@
 # Reproduce the five-second city drive
 
-[English overview](../README.md) · [한국어 사용 안내](../README.ko.md) · [Camera road comparison](../media/urban-road-comparison.mp4)
+[English overview](../README.md) · [한국어 사용 안내](../README.ko.md) · [Hybrid comparison](../media/urban-hybrid-comparison.mp4)
 
 ## Recording and geometry
 
@@ -20,7 +20,22 @@ The example downloader reads selected ZIP members from a pinned copy of the data
 
 ## Render the sensor frames
 
-Run the README commands to generate the default camera road D sequence in `work/D`. This mode requires no neural weights. Keep the numbered RGB frames together with their lossless `evidence/` PNGs and `sensors.json`. The RGB value for unknown pixels is (40, 40, 40) before H.264 encoding. The single-channel masks use 0 for unknown, 1 for photo-supported, 2 for the virtual ego vehicle and 3 for individual intensity returns on LiDAR-only input and 4 for camera color projected onto the local road. The manifest records labels 1 and 4 separately as `observed_photo_pixels` and `camera_road_pixels`. Use `--style observed` in a separate output directory to reproduce the original depth-confirmed view.
+The README renders the default hybrid D sequence in `work/D`. The near field uses the original completed reconstruction, including object tracking and available LaMa weights. The cutoff defaults to 12 m, the near-road radius used by the completed renderer. The distance is horizontal in the vehicle frame, measured from the ego center. A measured surface takes priority over the road-plane intersection along the same virtual-camera ray. A ray with neither depth nor ground support stays outside the near field. A LiDAR-only packet displays individual returns.
+
+Keep the numbered RGB frames together with `evidence/`, `completion/` and `sensors.json`. Each hybrid mask identifies its mode in PNG metadata. Label 0 denotes unknown, 1 a depth-confirmed photograph, 2 ego geometry, 3 an intensity return, 4 a camera road sample and 5 the near completed layer. Label 5 may include estimated pavement, paint or objects. Hybrid unknowns are black in the lossless PNG. Unknowns in the separate `road` and `observed` modes use RGB (40, 40, 40).
+
+For the released hybrid video, Fixer sees each full completed frame. Its pixels are copied inside the near region and ego overlay before H.264 encoding. The mask protects far photographic surfaces and black gaps from both inference and optional flow stabilization. If the corresponding completed Fixer PNGs already exist, reuse them directly. Each must be from the same timestamp, pose, resolution and full completed render.
+
+```sh
+.venv/bin/python fixer_video.py work/D work/urban-hybrid.mp4 --fixed-frames work/fixed --fps 10
+```
+
+To run the CPU model on the hybrid export itself, use the CPU environment below and run the following commands. The upstream GPU wrapper likewise selects frames from `completion/` when passed a hybrid input folder.
+
+```sh
+tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/run.py work/D work/hybrid-fixed --all --threads 1
+.venv/bin/python fixer_video.py work/D work/urban-hybrid.mp4 --fixed-frames work/hybrid-fixed --fps 10
+```
 
 Use an empty output directory for each render. To reproduce the completed video, download the optional verified model files and render the same camera pose and timestamps using `--style photo`. The Fixer examples below use this directory.
 
@@ -29,14 +44,19 @@ Use an empty output directory for each render. To reproduce the completed video,
 .venv/bin/python render_clip.py work/data/097 097 work/D-completed --dataset pandaset --first-spin 30 --frames 50 --style photo
 ```
 
-To enhance an observed run, pass `work/D` as the input to both Fixer and the encoder. Corrected pixels are composited inside the photo-supported mask. The encoder reapplies the current mask after optional stabilization. Keep the lossless masks for analysis because video compression can change the color at an edge.
+For a separate `--style road` or `--style observed` render, pass its frame folder as the input to both Fixer and the encoder. Corrected pixels are composited inside the photo-supported mask. The encoder reapplies the current mask after optional stabilization. Keep the lossless masks for analysis because video compression can change the color at an edge.
+
+## Hybrid release verification
+
+Before encoding, all 50 near regions and ego overlays matched the corresponding original Fixer PNGs pixel for pixel. Every supported far pixel matched the camera road render from the same timestamp and every unknown far pixel was RGB (0, 0, 0). Across this sequence the near completed layer covered 62.13% of the image, the ego overlay 2.61%, distant photographed surfaces 17.86% and distant unknowns 17.39%. The moving car on the left retains some doubling from the original completion. H.264 compression can change pixel values along the edge of the black mask.
 
 ## Evaluate the observed view
 
 The road pass runs after depth-confirmed projection. It tests nearby LiDAR returns on the fitted local plane, screens for foreground in both views and samples only calibrated camera pixels. At an empty source-depth cell the photograph must resemble nearby measured pavement. The current frame has priority. An older photograph must also have a road return near the sampling position in its own coordinate frame. Similar-colored objects or pavement at a different height can still be misclassified, especially around moving vehicles and abrupt slopes.
 
 ```sh
-.venv/bin/python examples/pandaset-097/evaluate_observed.py work/data/097 work/D
+.venv/bin/python render_clip.py work/data/097 097 work/D-road --dataset pandaset --first-spin 30 --frames 50 --style road
+.venv/bin/python examples/pandaset-097/evaluate_observed.py work/data/097 work/D-road
 ```
 
 The 50-frame D-view comparison uses the same sensor inputs, timestamps and camera pose. Percentages are shares of the full screen.

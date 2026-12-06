@@ -15,7 +15,7 @@ from PIL import Image
 
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root.parents[1]))
-from evidence import evidence_file, protect_evidence
+from evidence import evidence_file, fixer_input, protect_evidence
 
 sys.path.insert(0, str(root / "cosmos"))
 from cosmos_predict2.module.denoiser_scaling import RectifiedFlowScaling
@@ -117,7 +117,9 @@ def load(weights_dir, skip_zero_attention=True):
 @torch.inference_mode()
 def infer(parts, src, dst, res=(1024, 576)):
     enc, dec, net, mean, std = parts
-    im = Image.open(src).convert("RGB")
+    context = fixer_input(src)
+    with Image.open(context) as source_image:
+        im = source_image.convert("RGB")
     resized = np.array(im.resize(res, Image.Resampling.BILINEAR), copy=True)
     inp = (
         torch.from_numpy(resized).permute(2, 0, 1).unsqueeze(0).float() / 255 - 0.5
@@ -148,7 +150,10 @@ def infer(parts, src, dst, res=(1024, 576)):
     result = Image.fromarray(image).resize(im.size, Image.Resampling.BILINEAR)
     mask = evidence_file(src)
     if mask is not None:
-        result = Image.fromarray(protect_evidence(np.asarray(im), np.asarray(result), mask))
+        with Image.open(src) as original:
+            if original.size != result.size:
+                raise ValueError(f"Resolution mismatch in {src.name}")
+            result = Image.fromarray(protect_evidence(np.asarray(original.convert("RGB")), np.asarray(result), mask))
     result.save(dst)
     print(src.name, round(time.monotonic() - t, 2), dst, flush=True)
 
@@ -164,6 +169,9 @@ def correct_frame(parts, source, output, settings):
     mask = evidence_file(source)
     if mask is not None:
         signature["evidence_sha256"] = file_digest(mask)
+    context = fixer_input(source)
+    if context != source:
+        signature["completion_sha256"] = file_digest(context)
     if output.is_file() and receipt.is_file():
         try:
             previous = json.loads(receipt.read_text())
