@@ -6,39 +6,43 @@ PandaSet 또는 NVIDIA PAI의 카메라와 LiDAR로 주행 장면을 재구성�
 
 PAI 주행 뷰어는 기본 구도 D에서 시작합니다. 카메라는 뒷범퍼 뒤 7.60 m, 노면 위 6.80 m에서 진행 방향을 보고 하향각은 29.52°입니다. ‘후방 시점’을 누르면 이 구도로 돌아옵니다. 노면의 사진 이력은 직전 4개 스캔(약 0.4초)을 사용합니다.
 
-현재 카메라 여러 대가 같은 표면을 보면 촬영 각도와 영상 경계를 고려해 한 대의 색을 선택합니다. 현재 사진을 우선 사용하고, 빈 도로는 같은 위치의 노면이 과거에 측정됐을 때 당시의 사진도 사용할 수 있습니다. 차량·연석 가까이와 깊이가 급격히 바뀌는 경계는 보완 대상에서 제외합니다. 각 PNG의 마스크는 미관측(0), 깊이 확인 사진(1), 자차(2), LiDAR 반사점(3), 카메라 도로(4), 근거리 생성 보완(5)을 구분합니다. 기본 모드에서 Fixer는 전체 생성 보완 영상을 입력으로 받고 결과를 근거리와 자차에 적용합니다. 거리 기준은 `render_clip.py --near-radius`로 조절할 수 있습니다.
+현재 카메라 여러 대가 같은 표면을 보면 촬영 각도와 영상 경계를 고려해 한 대의 색을 선택합니다. 현재 사진을 우선 사용하고, 빈 도로는 같은 위치의 노면이 과거에 측정됐을 때 당시의 사진도 사용할 수 있습니다. 차량·연석 가까이와 깊이가 급격히 바뀌는 경계는 보완 대상에서 제외합니다. 각 PNG의 마스크는 미관측(0), 깊이 확인 사진(1), 자차(2), LiDAR 반사점(3), 카메라 도로(4), 근거리 생성 보완(5)을 구분합니다. 기본 모드에서 Fixer는 전체 생성 보완 영상을 입력으로 받고 결과를 근거리와 자차에 적용합니다. 거리 기준은 `--near-radius`로 조절할 수 있습니다.
 
 선택 모드인 **생성 보완 뷰**에서 객체 검출을 켜면 현재 검출된 차량의 라이다 점을 분리합니다. 같은 차량의 직전 네 스캔을 자차 움직임에 맞춰 옮기고, 현재 표면과 깊이가 일치하는 점을 그대로 모아 현재 카메라 사진을 투영합니다. 검출이 끊긴 차량은 이 과정에서 새 표면을 만들지 않습니다.
 
 ### D 렌더를 NVIDIA Fixer로 보정해 영상 만들기
 
-`fixer_video.py`는 번호가 연속된 `frame-00.png`, `frame-01.png` 등의 렌더를 입력받습니다. NVIDIA Fixer V2는 완성된 RGB 프레임을 한 장씩 1024×576에서 보정합니다. 출력 영상은 입력 프레임 크기와 초당 10프레임을 사용합니다. 공식 GPU 환경에서 체크아웃과 체크포인트를 준비한 뒤 실행할 수 있습니다. [NVIDIA 공식 코드](https://github.com/nv-tlabs/Fixer) · [체크포인트](https://huggingface.co/nvidia/Fixer)
+`driveview.enhancement.fixer_video`는 번호가 연속된 `frame-00.png`, `frame-01.png` 등의 렌더를 입력받습니다. NVIDIA Fixer V2는 완성된 RGB 프레임을 한 장씩 1024×576에서 보정합니다. 출력 영상은 입력 프레임 크기와 초당 10프레임을 사용합니다. 공식 GPU 환경에서 체크아웃과 체크포인트를 준비한 뒤 실행할 수 있습니다. [NVIDIA 공식 코드](https://github.com/nv-tlabs/Fixer) · [체크포인트](https://huggingface.co/nvidia/Fixer)
 
 ```sh
-python fixer_video.py render-frames D-fixer.mp4 --fixer-repo /work --checkpoint /work/models/pretrained/pretrained_fixer.pkl
+python -m driveview.enhancement.fixer_video render-frames D-fixer.mp4 --fixer-repo /work --checkpoint /work/models/pretrained/pretrained_fixer.pkl
 ```
 
 CPU나 다른 머신에서 이미 보정한 PNG가 있으면 다음 명령으로 MP4를 만듭니다. 두 폴더의 파일명이 일치해야 합니다. `--stabilize`를 추가하면 OpenCV의 양방향 광류가 일치하는 픽셀에서 이전 보정 프레임의 저주파 색 변화를 일부 반영합니다. 0.4초의 센서 이력으로 만든 프레임을 10Hz에서 이렇게 혼합하면 가장 오래된 센서 입력은 약 0.5초 전입니다. 이 옵션에는 `opencv-python-headless`가 필요합니다.
 
 ```sh
-.venv/bin/python fixer_video.py render-frames D-fixer.mp4 --fixed-frames corrected-frames
+.venv/bin/python -m driveview.enhancement.fixer_video render-frames D-fixer.mp4 --fixed-frames corrected-frames
 ```
+
+## 코드 구조
+
+센서 입력과 카메라 보정은 `driveview/datasets/`, 장면 렌더링은 `driveview/rendering/`, 객체 추적은 `driveview/perception/`에 있습니다. 영상 보정·인코딩은 `driveview/enhancement/`, 시퀀스 처리와 검증은 `driveview/pipelines/`, 웹 서버와 화면은 `driveview/web/`에서 관리합니다. 공통 테스트 데이터와 회귀 테스트는 `tests/`에 있습니다.
 
 ## 실행
 
-Python 3.12에서 다음 명령을 실행합니다.
+저장소 루트에서 Python 3.12로 다음 명령을 실행합니다.
 
 ```sh
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python sample.py
+.venv/bin/python -m driveview.datasets.kitti
 .venv/bin/python -m unittest -v
-.venv/bin/python server.py --port 3000
+.venv/bin/python -m driveview.web.server --port 3000
 ```
 
 3000 포트에서 뷰어를 열면 KITTI 실측 샘플이 표시됩니다. 드래그나 방향키로 회전할 수 있습니다. 이 샘플은 전방 카메라와 전방 시야의 LiDAR를 담고 있습니다. “KITTI 샘플 처리”는 같은 원시 입력 한 장을 다시 처리합니다. 표시 메뉴에서 **근거리 보완 · 원거리 관측**, **도로 카메라 보완 뷰**, **깊이 확인 뷰**, **생성 보완 뷰**, **LiDAR 관측점**을 전환할 수 있습니다. 생성 보완 뷰는 표면에 카메라 사진을 투영하고, 관측 사이의 빈 픽셀에는 추정한 외관을 사용합니다. LiDAR 관측점 모드에서는 원래 스캔에서 얻은 점만 배경에 그립니다. 중앙 차량은 크기와 방향을 보여 주는 공통 3D 모델입니다.
 
-선택 명령 `.venv/bin/python completion.py`는 보정 영상용 LaMa와 주행 시각화용 YOLOX-S의 공개 ONNX 가중치를 받은 뒤 각각 고정된 SHA-256을 검증합니다. 다운로드한 파일은 `.models/`에 저장됩니다. 가중치가 있으면 CPU에서 프레임별 인페인팅을 실행하고, 없으면 기하 기반 보정만 사용합니다. [모델 설명](https://huggingface.co/Carve/LaMa-ONNX) · [자차 메시 제작 방식](assets/ATTRIBUTION.md)
+선택 명령 `.venv/bin/python -m driveview.enhancement.completion`는 보정 영상용 LaMa와 주행 시각화용 YOLOX-S의 공개 ONNX 가중치를 받은 뒤 각각 고정된 SHA-256을 검증합니다. 다운로드한 파일은 `.models/`에 저장됩니다. 가중치가 있으면 CPU에서 프레임별 인페인팅을 실행하고, 없으면 기하 기반 보정만 사용합니다. [모델 설명](https://huggingface.co/Carve/LaMa-ONNX) · [자차 메시 제작 방식](assets/ATTRIBUTION.md)
 
 ## 주행 시각화
 
@@ -51,15 +55,15 @@ python -m venv .venv
 - YOLOX-S가 각 카메라에서 승용차·트럭·버스·보행자를 검출합니다. 보정된 영상의 검출 상자 속 LiDAR 반사점으로 거리와 방위를 추정하고 겹치는 카메라 관측을 합칩니다. 차종별 대표 크기와 메시를 사용합니다.
 - 객체는 차량 자세로 공통 좌표계에 옮겨 거리 기반 할당과 속도 필터로 추적합니다. 가려진 객체는 마지막 관측 후 최대 0.3초 동안 유지합니다. 짧게 본 차량은 앞뒤 방향을 구별하기 어렵습니다.
 - 차선은 노면에 투영한 사진에서 주변보다 밝은 가느다란 표시를 찾고 가까운 구간을 직선으로 맞춥니다. 도로 경계는 평평한 노면에서 바깥쪽으로 이어지는 낮은 단차를 찾습니다. 근거가 약한 구간은 비워 두므로 빗물과 가림에 따라 표시 길이가 달라집니다. 흰 선은 추정 경로이며 실제 도색의 실선·점선 구분을 나타내지 않습니다.
-- 매 스캔의 센서 데이터와 그때까지의 추적 기록만 사용합니다. YOLOX-S 가중치만 따로 설치할 때는 `.venv/bin/python perception.py`를 실행합니다. [YOLOX 공개 모델 및 라이선스](https://github.com/Megvii-BaseDetection/YOLOX)
+- 매 스캔의 센서 데이터와 그때까지의 추적 기록만 사용합니다. YOLOX-S 가중치만 따로 설치할 때는 `.venv/bin/python -m driveview.perception.tracking`를 실행합니다. [YOLOX 공개 모델 및 라이선스](https://github.com/Megvii-BaseDetection/YOLOX)
 
 ## NVIDIA Physical AI Autonomous Vehicles
 
 LiDAR와 원하는 카메라가 함께 있는 **같은 클립**을 선택합니다. 공식 데이터셋 사용 권한이 있는 머신에서 아래와 같이 원본 멤버를 준비할 수 있습니다. 준비된 디렉터리를 클라우드 환경으로 가져오면 뷰어는 오프라인으로 실행됩니다. 아래의 CLIP_ID는 선택한 클립 UUID로 바꿉니다.
 
 ```sh
-.venv/bin/python pai.py CLIP_ID /tmp/pai-clip --cameras camera_front_wide_120fov camera_cross_left_120fov camera_cross_right_120fov
-.venv/bin/python server.py --data /tmp/pai-clip --clip CLIP_ID --port 3000
+.venv/bin/python -m driveview.datasets.pai CLIP_ID /tmp/pai-clip --cameras camera_front_wide_120fov camera_cross_left_120fov camera_cross_right_120fov
+.venv/bin/python -m driveview.web.server --data /tmp/pai-clip --clip CLIP_ID --port 3000
 ```
 
 각 버튼 입력이 LiDAR 한 스캔을 소비합니다. “연속 처리”를 누르면 현재 출력이 완료되는 대로 다음 스캔을 처리합니다. 캘리브레이션은 카메라의 원래 f-theta 모델을 사용합니다. 생성 보완 뷰의 스캔 처리 과정은 다음과 같습니다.
@@ -87,7 +91,7 @@ LiDAR와 원하는 카메라가 함께 있는 **같은 클립**을 선택합니�
 아래 명령은 지정한 시각에 도달한 첫 스캔으로 960×600 PNG 33장과 촬영 설정표 `presets.csv`를 만듭니다. 이력을 비교할 수 있도록 직전 스캔 4개가 있는 시각을 지정합니다.
 
 ```sh
-.venv/bin/python near_views.py /tmp/pai-clip CLIP_ID 5000000 /tmp/near-views
+.venv/bin/python -m driveview.pipelines.near_views /tmp/pai-clip CLIP_ID 5000000 /tmp/near-views
 ```
 
 정면 구도에서 카메라는 뒷범퍼 뒤 3.60 m에 있습니다. A·B·C는 노면 위 높이(1.85, 2.20, 2.55 m), 1·2·3은 하향각(8°, 12°, 16°)입니다. H0·H2·H4는 현재 스캔에 더하는 직전 스캔 수입니다. B2에는 차량 중심을 기준으로 같은 거리에 카메라를 두고 수평각을 −4°와 +4°로 바꾼 사진도 있습니다.
@@ -115,7 +119,7 @@ curl --fail-with-body -H 'Content-Type: application/json' --data '{"timestamp_us
 
 ## 검증 범위
 
-KITTI 실측 샘플과, 보정 Parquet·MP4·Draco 스캔 두 개를 생성하는 PAI 포맷 테스트를 제공합니다. 테스트는 RGB가 바뀌면 새 렌더가 바뀌는지, 라이브 점 위치 변경이 반영되는지, 미래 차량 자세 변경이 현재 결과에 영향을 주는지 확인합니다. KITTI 샘플의 해시와 출처는 sample.py에 있습니다. 샘플은 설치 시 별도로 받습니다.
+KITTI 실측 샘플과, 보정 Parquet·MP4·Draco 스캔 두 개를 생성하는 PAI 포맷 테스트를 제공합니다. 테스트는 RGB가 바뀌면 새 렌더가 바뀌는지, 라이브 점 위치 변경이 반영되는지, 미래 차량 자세 변경이 현재 결과에 영향을 주는지 확인합니다. KITTI 샘플의 해시와 출처는 `driveview/datasets/kitti.py`에 있습니다. 샘플은 설치 시 별도로 받습니다.
 
 두 사진 기반 뷰에서 회색은 근거 부족을 뜻합니다. 생성 보완 뷰는 주변 관측과 모델로 외관을 추정합니다. 두 모드 모두 센서 간 촬영 시각 차이로 이동 차량의 경계가 어긋날 수 있습니다. PandaSet 097의 D뷰 50프레임에서 사진으로 표시된 화면 비율은 도로 보완 전 30.83%에서 보완 후 50.81%로 늘었습니다. 회색 영역은 66.56%에서 46.58%로 줄었습니다. 추가된 노면 바깥의 픽셀과 마스크는 모든 프레임에서 일치했습니다. [검증 방법과 범위](docs/reproduce.md#evaluate-the-observed-view)
 
@@ -124,7 +128,7 @@ KITTI 실측 샘플과, 보정 Parquet·MP4·Draco 스캔 두 개를 생성하�
 전방 광각 카메라의 RGB를 현재와 직전 네 스캔에서 제외한 뒤, 해당 카메라의 노출 시각·위치·렌즈 보정값으로 사진을 재투영합니다. 시야 상단 2/3을 절반 해상도로 검사하고, 사진 근거가 부족한 픽셀은 회색으로 표시합니다. 원본 영상은 예측을 모두 저장한 뒤 채점 단계에서 엽니다.
 
 ```sh
-.venv/bin/python camera_holdout.py /path/to/extracted/clip CLIP_ID /tmp/holdout --start-us 5000000 --frames 50 --display-frame 44
+.venv/bin/python -m driveview.pipelines.camera_holdout /path/to/extracted/clip CLIP_ID /tmp/holdout --start-us 5000000 --frames 50 --display-frame 44
 ```
 
 `windows.csv`에는 입력 스캔과 정답 사진의 시각이 기록됩니다. `metrics.csv`는 두 시점에 투영한 LiDAR 깊이가 맞는 영역, 그 안의 깊이 경계와 내부, 독립적으로 깊이를 확인할 수 없는 영역으로 나누어 오차를 집계합니다. RGB 평균 절대 오차는 각 그룹의 `rgb_abs_sum` 합을 해당 픽셀 수 합의 세 배로 나눈 값입니다. 지정한 프레임의 표준 보정 결과는 `display-044.png`에 저장됩니다. 프레임별 NPZ의 `rescued`와 `oblique_rgb`에는 약한 입력에서 비스듬한 촬영각 가중치를 완화했을 때 깊이를 확인할 수 있는 픽셀과 그 색상이 들어 있습니다.

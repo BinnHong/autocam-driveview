@@ -1,0 +1,1 @@
+"""Calibrated sensor input adapters."""

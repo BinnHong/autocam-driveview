@@ -15,7 +15,7 @@ from PIL import Image
 
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root.parents[1]))
-from evidence import evidence_file, fixer_input, protect_evidence
+from driveview.rendering.evidence import evidence_file, fixer_input, protect_evidence
 
 sys.path.insert(0, str(root / "cosmos"))
 from cosmos_predict2.module.denoiser_scaling import RectifiedFlowScaling

@@ -9,12 +9,12 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from camera_holdout import as_rgb, target_grid, target_view
-from evidence import EGO, MATTE, NEAR_COMPLETED, UNKNOWN
-from fixer_video import source_frames
-from multiview import RoadHistory
-from pandaset_clip import packets
-from reality import project_photos, reconstruct
+from driveview.pipelines.camera_holdout import as_rgb, target_grid, target_view
+from driveview.rendering.evidence import EGO, MATTE, NEAR_COMPLETED, UNKNOWN
+from driveview.enhancement.fixer_video import source_frames
+from driveview.rendering.multiview import RoadHistory
+from driveview.datasets.pandaset import packets
+from driveview.rendering.reality import project_photos, reconstruct
 
 
 def sequence_metrics(folder):
