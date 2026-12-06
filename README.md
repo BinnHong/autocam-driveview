@@ -23,34 +23,39 @@ The video uses the D preset, 50 consecutive frames from PandaSet sequence 097 at
 
 ## Run
 
-Use Python 3.12 on Linux. The renderer and the optional CPU Fixer use separate environments.
+Run these commands from the repository root with Python 3.12 on Linux. The renderer and the optional CPU Fixer use separate environments.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m unittest discover -v
-.venv/bin/python completion.py
+.venv/bin/python -m driveview.enhancement.completion
 .venv/bin/python examples/pandaset-097/fetch.py work/data/097
-.venv/bin/python render_clip.py work/data/097 097 work/D --dataset pandaset --first-spin 30 --frames 50
-.venv/bin/python fixer_video.py work/D work/urban-hybrid-raw.mp4 --as-rendered --fps 10
+.venv/bin/python -m driveview.pipelines.render_clip work/data/097 097 work/D --dataset pandaset --first-spin 30 --frames 50
+.venv/bin/python -m driveview.enhancement.fixer_video work/D work/urban-hybrid-raw.mp4 --as-rendered --fps 10
 ```
 
 This produces a pre-Fixer MP4, masks in `work/D/evidence/`, full completed frames for Fixer in `work/D/completion/` and sensor timings. Use `--near-radius 8` on the render command for an 8 m near field. The `road` and `observed` modes run without model weights. [Reproduce the hybrid Fixer video](docs/reproduce.md#render-the-sensor-frames)
 
-For an interactive single-scan example, run `.venv/bin/python sample.py`, then `.venv/bin/python server.py --port 3000` and open `http://localhost:3000/`. The sample downloads separately under the KITTI terms. The server also accepts calibrated live inputs and locally staged PAI recordings. [Viewer and PAI usage](docs/reproduce.md#other-inputs)
+For an interactive single-scan example, run `.venv/bin/python -m driveview.datasets.kitti`, then `.venv/bin/python -m driveview.web.server --port 3000` and open `http://localhost:3000/`. The sample downloads separately under the KITTI terms. The server also accepts calibrated live inputs and locally staged PAI recordings. [Viewer and PAI usage](docs/reproduce.md#other-inputs)
 
 ## Repository guide
 
-| Path | Role |
-| --- | --- |
-| `pandaset_clip.py`, `pai.py` | Read calibrated sensor packets from the two supported recording formats |
-| `render_clip.py` | Select a contiguous interval, warm up the four-scan history and render D frames |
-| `reality.py`, `surfaces.py`, `multiview.py`, `road_photos.py` | Reprojection, depth testing, surface rasterization and observation history |
-| `perception.py`, `vehicle_surfaces.py`, `vehicle.py` | Detect and track road users, collect observed vehicle surfaces and draw the ego car |
-| `evidence.py` | Label convention and mask enforcement for corrected frames |
-| `fixer_video.py`, `tools/fixer_cpu/` | Run upstream GPU inference or the CPU adapter and encode corrected frames |
-| `server.py`, `viewer.html` | Inspect new views and diagnostic overlays interactively |
-| `examples/pandaset-097/`, `media/` | Pinned input checksums, example media and production manifest |
+```text
+driveview/
+├── datasets/       KITTI, PandaSet and NVIDIA PAI adapters and camera calibration
+├── rendering/      Virtual cameras, surfaces, vehicle geometry and evidence masks
+├── perception/     Road-user tracking and static landmarks
+├── enhancement/    Image completion, Fixer integration and video encoding
+├── pipelines/      Sequence rendering, camera holdout and viewpoint comparison
+└── web/            HTTP server and viewer.html
+tests/              Regression tests and synthetic sensor fixtures
+examples/           Pinned PandaSet inputs, evaluation and release verification
+experiments/        Sidewalk reconstruction experiment
+tools/fixer_cpu/    Standalone CPU model environment
+docs/               Reproduction guide
+media/              Demo videos, previews and frame manifest
+```
 
 The README organization takes inspiration from [AutoCam-BEV](https://github.com/BinnHong/autocam-bev). AutoCam-DriveView uses the sensor calibrations supplied with each recording.
 

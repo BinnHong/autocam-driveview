@@ -27,21 +27,21 @@ Keep the numbered RGB frames together with `evidence/`, `completion/` and `senso
 For the released hybrid video, Fixer sees each full completed frame. Its pixels are copied inside the near region and ego overlay before H.264 encoding. The mask protects far photographic surfaces and black gaps from both inference and optional flow stabilization. If the corresponding completed Fixer PNGs already exist, reuse them directly. Each must be from the same timestamp, pose, resolution and full completed render.
 
 ```sh
-.venv/bin/python fixer_video.py work/D work/urban-hybrid.mp4 --fixed-frames work/fixed --fps 10
+.venv/bin/python -m driveview.enhancement.fixer_video work/D work/urban-hybrid.mp4 --fixed-frames work/fixed --fps 10
 ```
 
 To run the CPU model on the hybrid export itself, use the CPU environment below and run the following commands. The upstream GPU wrapper likewise selects frames from `completion/` when passed a hybrid input folder.
 
 ```sh
 tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/run.py work/D work/hybrid-fixed --all --threads 1
-.venv/bin/python fixer_video.py work/D work/urban-hybrid.mp4 --fixed-frames work/hybrid-fixed --fps 10
+.venv/bin/python -m driveview.enhancement.fixer_video work/D work/urban-hybrid.mp4 --fixed-frames work/hybrid-fixed --fps 10
 ```
 
 Use an empty output directory for each render. To reproduce the completed video, download the optional verified model files and render the same camera pose and timestamps using `--style photo`. The Fixer examples below use this directory.
 
 ```sh
-.venv/bin/python completion.py
-.venv/bin/python render_clip.py work/data/097 097 work/D-completed --dataset pandaset --first-spin 30 --frames 50 --style photo
+.venv/bin/python -m driveview.enhancement.completion
+.venv/bin/python -m driveview.pipelines.render_clip work/data/097 097 work/D-completed --dataset pandaset --first-spin 30 --frames 50 --style photo
 ```
 
 For a separate `--style road` or `--style observed` render, pass its frame folder as the input to both Fixer and the encoder. Corrected pixels are composited inside the photo-supported mask. The encoder reapplies the current mask after optional stabilization. Keep the lossless masks for analysis because video compression can change the color at an edge.
@@ -55,7 +55,7 @@ Before encoding, all 50 near regions and ego overlays matched the corresponding 
 The road pass runs after depth-confirmed projection. It tests nearby LiDAR returns on the fitted local plane, screens for foreground in both views and samples only calibrated camera pixels. At an empty source-depth cell the photograph must resemble nearby measured pavement. The current frame has priority. An older photograph must also have a road return near the sampling position in its own coordinate frame. Similar-colored objects or pavement at a different height can still be misclassified, especially around moving vehicles and abrupt slopes.
 
 ```sh
-.venv/bin/python render_clip.py work/data/097 097 work/D-road --dataset pandaset --first-spin 30 --frames 50 --style road
+.venv/bin/python -m driveview.pipelines.render_clip work/data/097 097 work/D-road --dataset pandaset --first-spin 30 --frames 50 --style road
 .venv/bin/python examples/pandaset-097/evaluate_observed.py work/data/097 work/D-road
 ```
 
@@ -82,7 +82,7 @@ tools/fixer_cpu/.venv/bin/python -m pip install --index-url https://download.pyt
 tools/fixer_cpu/.venv/bin/python -m pip install 'numpy==2.5.5' 'Pillow==13.0.0' 'einops==0.8.2' 'huggingface-hub==2.5.0'
 tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/prepare.py
 tools/fixer_cpu/.venv/bin/python tools/fixer_cpu/run.py work/D-completed work/fixed --all --threads 1
-.venv/bin/python fixer_video.py work/D-completed work/urban-D-fixer.mp4 --fixed-frames work/fixed --fps 10
+.venv/bin/python -m driveview.enhancement.fixer_video work/D-completed work/urban-D-fixer.mp4 --fixed-frames work/fixed --fps 10
 ```
 
 The release used parallel workers, each with one inference thread. Directory mode supports `--workers N --worker I` with a unique index from zero to N−1 for each process. The workers may share an output folder for the same input and settings. Each completed PNG has a checksum receipt. Rerunning a partition reuses frames whose inputs, settings, weights and output checksums match. The adapter uses the full Fixer transformer and fine-tuned tokenizer with PyTorch attention. The model's empty text conditioning permits skipping the bias-free cross-attention output. No training is required. [Fixer model card](https://huggingface.co/nvidia/Fixer/blob/ca20a25b55baa15dfc557db4c9b99168da8c2e14/README.md)
@@ -92,7 +92,7 @@ The release used parallel workers, each with one inference thread. Directory mod
 Set up the official Fixer inference environment, check out revision `b39dfcaf4eeec90dc943b057ff368c16252c6c6e`, and place the checkpoint and base assets at the paths expected by that checkout. The wrapper invokes the upstream script in its own environment. GPU and CPU kernels can produce different pixels. [Upstream repository](https://github.com/nv-tlabs/Fixer/tree/b39dfcaf4eeec90dc943b057ff368c16252c6c6e)
 
 ```sh
-.venv/bin/python fixer_video.py work/D-completed work/urban-D-fixer.mp4 \
+.venv/bin/python -m driveview.enhancement.fixer_video work/D-completed work/urban-D-fixer.mp4 \
   --fixer-repo /path/to/Fixer --model-python /path/to/fixer-environment/bin/python \
   --checkpoint /path/to/Fixer/models/pretrained/pretrained_fixer.pkl --fps 10
 ```
@@ -118,11 +118,11 @@ For the released sequence, all 50 decoded presentation times match the 0.1 s gri
 For an authorized NVIDIA PAI dataset, set `CLIP_ID` to the chosen dataset UUID. The adapter expects the calibration tables, ego motion, a LiDAR Parquet file and matching video and timestamp files. Use as many cameras as the selected clip supports. The D-view command below expects a clip with four prior scans available at the chosen position. [PAI SDK](https://github.com/NVlabs/physical_ai_av) · [Dataset terms](../THIRD_PARTY_NOTICES.md#other-supported-data)
 
 ```sh
-.venv/bin/python pai.py "$CLIP_ID" work/pai --cameras \
+.venv/bin/python -m driveview.datasets.pai "$CLIP_ID" work/pai --cameras \
   camera_front_wide_120fov camera_front_tele_30fov camera_cross_left_120fov \
   camera_cross_right_120fov camera_rear_left_70fov camera_rear_right_70fov camera_rear_tele_30fov
-.venv/bin/python render_clip.py work/pai "$CLIP_ID" work/pai-D --first-spin 39 --frames 50
-.venv/bin/python server.py --data work/pai --clip "$CLIP_ID" --port 3000
+.venv/bin/python -m driveview.pipelines.render_clip work/pai "$CLIP_ID" work/pai-D --first-spin 39 --frames 50
+.venv/bin/python -m driveview.web.server --data work/pai --clip "$CLIP_ID" --port 3000
 ```
 
 The viewer also accepts packets through `POST /frame`. Each packet carries a timestamp in microseconds, XYZ points in meters and an intensity per return. Optional camera fields carry an image, pinhole intrinsics and a camera-to-ego transform. Use `GET /view.png` for the rendered image and `GET /status` for the current packet. The extended Korean guide covers the controls, rendering modes, sensor schema and camera holdout experiment. [Extended guide](../README.ko.md)

@@ -24,10 +24,10 @@ from scipy.ndimage import (
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import RigidTransform
 
-from completion import session
-from pai import CameraIntrinsics
-from reality import D_ELEVATION
-from static_landmarks import (
+from driveview.enhancement.completion import session
+from driveview.datasets.pai import CameraIntrinsics
+from driveview.rendering.reality import D_ELEVATION
+from driveview.perception.landmarks import (
     intersect_walls,
     sidewalk_patch,
     triangulate_tracks,

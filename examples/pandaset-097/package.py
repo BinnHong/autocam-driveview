@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT))
 from fetch import REVISION as DATA_REVISION
 
 from examples.verify_video import sha256_file, verify
-from fixer_video import encode, source_frames
-from reality import D_ELEVATION
+from driveview.enhancement.fixer_video import encode, source_frames
+from driveview.rendering.reality import D_ELEVATION
 from tools.fixer_cpu.prepare import REVISION as FIXER_REVISION
 from tools.fixer_cpu.prepare import WEIGHTS
 
@@ -31,7 +31,7 @@ def pixel_digest(path):
 def package(source, fixed, output):
     sensors = json.loads((source / "sensors.json").read_text())
     if sensors.get("style", "photo") != "photo":
-        raise ValueError("The original Fixer demo uses render_clip.py --style photo")
+        raise ValueError("The original Fixer demo uses python -m driveview.pipelines.render_clip --style photo")
     inputs = source_frames(source)
     if (sensors["dataset"], sensors["clip_id"], sensors["first_spin"]) != (
         "pandaset",
