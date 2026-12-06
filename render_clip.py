@@ -8,26 +8,26 @@ from tempfile import NamedTemporaryFile
 import numpy as np
 from PIL import Image
 
-from evidence import PHOTO
+from evidence import PHOTO, ROAD_PHOTO
 from multiview import RoadHistory
 from pai import clip_packets
 from perception import Perception
 from reality import D_ELEVATION, d_view_eye, reconstruct, render
 
 
-def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai", style="observed"):
+def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai", style="road"):
     history_length = 4
     if first_spin < 0 or count < 1:
         raise ValueError("Provide a nonnegative first spin and at least one output frame")
-    if style not in ("observed", "photo"):
-        raise ValueError("Choose observed or photo")
+    if style not in ("road", "observed", "photo"):
+        raise ValueError("Choose road, observed or photo")
     if style == "photo" and first_spin < history_length:
         raise ValueError("The completed photo sequence requires four earlier spins")
     warmup = min(first_spin, history_length)
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError(f"Use an empty output directory: {output}")
-    if style == "observed":
+    if style in ("road", "observed"):
         (output / "evidence").mkdir()
     history = RoadHistory(history_length)
     perception = Perception() if style == "photo" else None
@@ -60,11 +60,18 @@ def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai"
         eye = d_view_eye(scene, 0, D_ELEVATION)
         filename = f"frame-{index:02d}.png"
         evidence = {}
-        if style == "observed":
-            frame, labels = render(scene, 0, D_ELEVATION, eye_position=eye, return_evidence=True)
+        if style in ("road", "observed"):
+            frame, labels = render(
+                scene, 0, D_ELEVATION, eye_position=eye, style=style, return_evidence=True
+            )
             # Publish the mask before its RGB frame so a streaming Fixer can never miss it.
             Image.fromarray(labels).save(output / "evidence" / filename)
-            evidence = {"evidence": f"evidence/{filename}", "observed_photo_pixels": int(np.sum(labels == PHOTO))}
+            evidence = {
+                "evidence": f"evidence/{filename}",
+                "observed_photo_pixels": int(np.sum(labels == PHOTO)),
+            }
+            if style == "road":
+                evidence["camera_road_pixels"] = int(np.sum(labels == ROAD_PHOTO))
         else:
             frame = render(scene, 0, D_ELEVATION, style=style, eye_position=eye)
         with NamedTemporaryFile(
@@ -105,8 +112,8 @@ if __name__ == "__main__":
     )
     parser.add_argument("--frames", required=True, type=int)
     parser.add_argument("--dataset", choices=("pai", "pandaset"), default="pai")
-    parser.add_argument("--style", choices=("observed", "photo"), default="observed",
-                        help="Depth-confirmed observations (default) or appearance completion")
+    parser.add_argument("--style", choices=("road", "observed", "photo"), default="road",
+                        help="Observed with camera road (default), depth-confirmed only, or appearance completion")
     args = parser.parse_args()
     render_sequence(
         args.directory,

@@ -15,12 +15,12 @@ output{font:16px ui-monospace,monospace}button{font:inherit;color:inherit;backgr
 <main><header><div class="brand"><h1>Reality View</h1></div><a id="angleGallery" href="/angles/" hidden>상단 정면뷰 비교</a><span id="source">센서 입력 대기 중</span></header>
 <figure><img id="view" alt="주변 센서 관측을 차량 뒤에서 바라본 3D 장면" tabindex="0"></figure>
 <footer><div class="metrics"><div><small>입력 프레임</small><output id="rev">0</output></div><div><small id="label1">LiDAR 반사점</small><output id="points">0</output></div><div><small id="label2">RGB 매칭</small><output id="colored">0</output></div></div>
-<div class="tools"><label>표시 <select id="style"><option value="observed" selected>관측 기반 뷰</option><option value="photo">생성 보완 뷰</option><option value="scan">LiDAR 스캔</option><option value="camera" id="cameraOption">실사 오버레이</option><option value="driving" id="drivingOption">3D 모델</option><option value="points">LiDAR 관측점</option></select></label><button id="reset">후방 시점</button><button id="run" hidden>연속 처리</button><button id="next" class="primary">입력 처리</button></div></footer>
+<div class="tools"><label>표시 <select id="style"><option value="road" selected>도로 카메라 보완 뷰</option><option value="observed">깊이 확인 뷰</option><option value="photo">생성 보완 뷰</option><option value="scan">LiDAR 스캔</option><option value="camera" id="cameraOption">실사 오버레이</option><option value="driving" id="drivingOption">3D 모델</option><option value="points">LiDAR 관측점</option></select></label><button id="reset">후방 시점</button><button id="run" hidden>연속 처리</button><button id="next" class="primary">입력 처리</button></div></footer>
 <p class="help" id="help">드래그하거나 방향키를 눌러 시점을 회전하세요.</p><p id="msg" role="status"></p></main>
 <script>
 const el=id=>document.getElementById(id), view=el('view'), next=el('next'), run=el('run');
 let yaw=0,pitch=17,photoPitch=17,revision=-1,pending=false,continuous=false,drag=null,mode='',style=null,imageBusy=false,dirty=false;
-function resetOrbit(){yaw=0;pitch=(style==='observed'||style==='photo')?photoPitch:17}
+function resetOrbit(){yaw=0;pitch=(style==='road'||style==='observed'||style==='photo')?photoPitch:17}
 async function draw(){
   dirty=true;if(imageBusy || revision<1)return;
   imageBusy=true;
@@ -35,7 +35,7 @@ async function draw(){
 async function refresh(){
   const s=await (await fetch('/status')).json();mode=s.mode;photoPitch=s.photo_pitch??17;
   el('source').textContent=s.source||'센서 입력 대기 중';el('rev').textContent=s.revision;
-  if(!style||(style==='driving'&&!s.driving)||(style==='camera'&&!s.camera_overlay)){style='observed';el('style').value=style;resetOrbit()}
+  if(!style||(style==='driving'&&!s.driving)||(style==='camera'&&!s.camera_overlay)){style='road';el('style').value=style;resetOrbit()}
   el('angleGallery').hidden=!s.angle_gallery;
   el('drivingOption').disabled=!s.driving;
   el('cameraOption').disabled=!s.camera_overlay;
@@ -44,7 +44,7 @@ async function refresh(){
   view.style.cursor=camera?'default':'grab';
   view.tabIndex=camera?-1:0;
   view.alt=camera?'센서 카메라 영상 및 차량·차선 표시':'주변 센서 관측을 차량 뒤에서 바라본 장면';
-  el('help').textContent=style==='observed'?'짙은 회색은 관측 근거가 부족한 영역입니다. 중앙 차량은 자차 모델입니다. 드래그하거나 방향키로 시점을 회전하세요.':style==='photo'?'같은 순간의 장면을 드래그하거나 방향키로 돌려 보세요. 가려진 영역에는 추정한 외관이 포함됩니다.':camera?'촬영 시점의 차량 검출과 추정 차선을 표시합니다.':scan?'화살표는 자차, 주황색은 추적 객체 주변의 반사점입니다. 드래그하거나 방향키로 회전하세요.':'드래그하거나 방향키를 눌러 시점을 회전하세요.';
+  el('help').textContent=style==='road'?'라이다가 성긴 도로에는 실제 카메라 사진을 투영합니다. 짙은 회색은 관측 부족, 중앙 차량은 자차 모델입니다.':style==='observed'?'짙은 회색은 관측 근거가 부족한 영역입니다. 중앙 차량은 자차 모델입니다. 드래그하거나 방향키로 시점을 회전하세요.':style==='photo'?'같은 순간의 장면을 드래그하거나 방향키로 돌려 보세요. 가려진 영역에는 추정한 외관이 포함됩니다.':camera?'촬영 시점의 차량 검출과 추정 차선을 표시합니다.':scan?'화살표는 자차, 주황색은 추적 객체 주변의 반사점입니다. 드래그하거나 방향키로 회전하세요.':'드래그하거나 방향키를 눌러 시점을 회전하세요.';
 
   el('label1').textContent=driving?'주변 추적 객체':'LiDAR 반사점';
   el('label2').textContent=driving?'차선 경계':scan?'주변 추적 객체':'RGB 매칭';
@@ -56,7 +56,7 @@ async function refresh(){
 }
 async function step(){
   if(pending)return;pending=true;next.disabled=true;run.disabled=!continuous;
-  try{const r=await fetch('/next?style='+encodeURIComponent(style||'observed'),{method:'POST'});
+  try{const r=await fetch('/next?style='+encodeURIComponent(style||'road'),{method:'POST'});
     if(!r.ok)throw Error((await r.json()).error);
     await r.blob();el('msg').textContent='';
   }catch(e){continuous=false;el('msg').textContent=e.message}

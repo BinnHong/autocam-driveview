@@ -2,6 +2,7 @@
 
 from collections import deque
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 from scipy.ndimage import minimum_filter
@@ -16,7 +17,15 @@ class RoadObservation:
     visibility: tuple
     confirmed_visibility: tuple
     surface: cKDTree
+    raw_visibility: tuple
+    plane: np.ndarray
     vehicle_points: dict = field(default_factory=dict)
+
+    @cached_property
+    def road_cameras(self):
+        from road_photos import road_cameras
+
+        return road_cameras(self.cameras, self.raw_visibility, self.plane)
 
 
 class RoadHistory:
@@ -58,7 +67,10 @@ class RoadHistory:
             for raw, front in zip(frame.visibility, nearest)
         )
         self.frames.append(
-            RoadObservation(frame.timestamp_us, pose, frame.cameras, nearest, confirmed, tree, frame.vehicle_points)
+            RoadObservation(
+                frame.timestamp_us, pose, frame.cameras, nearest, confirmed, tree,
+                frame.visibility, frame.plane, frame.vehicle_points,
+            )
         )
 
 

@@ -10,7 +10,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from camera_holdout import as_rgb, target_grid, target_view
-from evidence import EGO, MATTE, UNKNOWN
+from evidence import EGO, MATTE, ROAD_PHOTO, UNKNOWN
 from fixer_video import source_frames
 from multiview import RoadHistory
 from pandaset_clip import packets
@@ -18,7 +18,7 @@ from reality import project_photos, reconstruct
 
 
 def sequence_metrics(folder):
-    counts = np.zeros(4, dtype=np.int64)
+    counts = np.zeros(ROAD_PHOTO + 1, dtype=np.int64)
     changes = eligible = 0
     previous = None
     for path in source_frames(folder):
@@ -26,15 +26,15 @@ def sequence_metrics(folder):
             labels = np.asarray(mask)
             if not np.all(np.asarray(rgb)[labels == UNKNOWN] == MATTE):
                 raise ValueError(f"Unexpected colour in unknown region of {path.name}")
-        counts += np.bincount(labels.ravel(), minlength=4)
+        counts += np.bincount(labels.ravel(), minlength=len(counts))
         if previous is not None:
             comparable = (labels != EGO) & (previous != EGO)
-            changes += np.count_nonzero((labels != previous) & comparable)
+            changes += np.count_nonzero(((labels == UNKNOWN) != (previous == UNKNOWN)) & comparable)
             eligible += np.count_nonzero(comparable)
         previous = labels
-    print("D-view pixel shares (unknown / photo / ego / intensity)", 100 * counts / counts.sum())
+    print("D-view pixel shares (unknown / depth-confirmed photo / ego / intensity / camera road)", 100 * counts / counts.sum())
     if eligible:
-        print("Adjacent screen-pixel label changes excluding ego (%)", 100 * changes / eligible)
+        print("Adjacent known/unknown changes excluding ego (%)", 100 * changes / eligible)
 
 
 def holdout(directory):
@@ -54,15 +54,21 @@ def holdout(directory):
         ref = Image.fromarray(front.image).crop((0, 0, width * 2, height * 2))
         ref = np.asarray(ref.resize((width, height), Image.Resampling.BOX), dtype="i2")
         args = (scene, project, rays, front.camera_to_ego.translation)
-        observed = project_photos(*args, observed=True)
+        observed = project_photos(*args, observed=True, camera_road=True)
         legacy = project_photos(*args)
         mask = observed.weight > 0.015
+        road = observed.road_photo
+        totals["road_count"] += np.count_nonzero(road)
+        totals["road_error"] += int(np.abs(as_rgb(observed.rgb)[road].astype("i2") - ref[road]).sum())
         totals["pixels"] += mask.size
         totals["accepted"] += np.count_nonzero(mask)
         for label, photo in (("observed", observed), ("legacy", legacy)):
             error = np.abs(as_rgb(photo.rgb)[mask].astype("i2") - ref[mask])
             totals[label] += int(error.sum())
     print("Withheld front camera coverage (%)", 100 * totals["accepted"] / totals["pixels"])
+    if totals["road_count"]:
+        print("Extra camera road pixels / assessed pixels", totals["road_count"], totals["pixels"])
+        print("Extra road-only RGB MAE", totals["road_error"] / (3 * totals["road_count"]))
     for label in ("observed", "legacy"):
         print(label, "source RGB MAE on the same accepted pixels", totals[label] / (3 * totals["accepted"]))
 

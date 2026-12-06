@@ -1,6 +1,6 @@
 # Reproduce the five-second city drive
 
-[English overview](../README.md) · [한국어 사용 안내](../README.ko.md) · [Same-drive comparison](../media/urban-comparison.mp4)
+[English overview](../README.md) · [한국어 사용 안내](../README.ko.md) · [Camera road comparison](../media/urban-road-comparison.mp4)
 
 ## Recording and geometry
 
@@ -20,7 +20,7 @@ The example downloader reads selected ZIP members from a pinned copy of the data
 
 ## Render the sensor frames
 
-Run the README commands to generate the default observed D sequence in `work/D`. This mode requires no neural weights. Keep the numbered RGB frames together with their lossless `evidence/` PNGs and `sensors.json`. The RGB value for unknown pixels is (40, 40, 40) before H.264 encoding. The single-channel masks use 0 for unknown, 1 for photo-supported, 2 for the virtual ego vehicle and 3 for individual intensity returns on LiDAR-only input.
+Run the README commands to generate the default camera road D sequence in `work/D`. This mode requires no neural weights. Keep the numbered RGB frames together with their lossless `evidence/` PNGs and `sensors.json`. The RGB value for unknown pixels is (40, 40, 40) before H.264 encoding. The single-channel masks use 0 for unknown, 1 for photo-supported, 2 for the virtual ego vehicle and 3 for individual intensity returns on LiDAR-only input and 4 for camera color projected onto the local road. The manifest records labels 1 and 4 separately as `observed_photo_pixels` and `camera_road_pixels`. Use `--style observed` in a separate output directory to reproduce the original depth-confirmed view.
 
 Use an empty output directory for each render. To reproduce the completed video, download the optional verified model files and render the same camera pose and timestamps using `--style photo`. The Fixer examples below use this directory.
 
@@ -33,13 +33,24 @@ To enhance an observed run, pass `work/D` as the input to both Fixer and the enc
 
 ## Evaluate the observed view
 
+The road pass runs after depth-confirmed projection. It tests nearby LiDAR returns on the fitted local plane, screens for foreground in both views and samples only calibrated camera pixels. At an empty source-depth cell the photograph must resemble nearby measured pavement. The current frame has priority. An older photograph must also have a road return near the sampling position in its own coordinate frame. Similar-colored objects or pavement at a different height can still be misclassified, especially around moving vehicles and abrupt slopes.
+
 ```sh
 .venv/bin/python examples/pandaset-097/evaluate_observed.py work/data/097 work/D
 ```
 
-Across all 50 D frames, 30.83% of pixels carried projected photo color, 66.56% remained unknown and 2.61% belonged to the ego overlay. The label changed at 11.70% of comparable pixel positions between adjacent frames, excluding the ego car in either frame. This includes genuine motion of the scene through the image and changes in sensor coverage. Mask boundaries can still flicker.
+The 50-frame D-view comparison uses the same sensor inputs, timestamps and camera pose. Percentages are shares of the full screen.
 
-For a check against a real camera, the evaluator removes every front-camera image from the current and historical inputs, then predicts its view using the other five cameras. On spins 30, 55 and 79 it scores the upper two thirds of the held-out image at half resolution (960 × 360). The observed pipeline accepted 16.33% of that grid. RGB mean absolute error on those same pixels was 24.24 out of 255 for both the observed projection and the previous blended projection before gap filling. These measurements cover one sequence and three front-camera exposures. The elevated virtual camera has no recorded reference.
+| D-view result | Depth-confirmed | With camera road |
+| --- | ---: | ---: |
+| Depth-confirmed photograph | 30.83% | 30.83% |
+| Additional road photograph | 0% | 19.98% |
+| Unknown | 66.56% | 46.58% |
+| Ego overlay | 2.61% | 2.61% |
+
+Every newly filled pixel was unknown in the baseline. RGB values and labels outside the added road matched across all 50 lossless frames. Excluding the ego overlay in either frame, 12.13% of screen positions changed between known and unknown in adjacent frames, compared with 11.70% for the depth-confirmed view. Vehicle motion and changes in sensor coverage both affect this measure. The edge of the unknown region can still flicker.
+
+For a check against real RGB, the evaluator withholds all front-camera images from current and historical inputs. It predicts that view from the other five cameras for spins 30, 55 and 79, scoring the upper two thirds at half resolution (960 × 360). The new road pass added 1,205 pixels across the three images, with RGB mean absolute error of 17.52 on a 0–255 scale for those pixels. Coverage rose from 16.33% to 16.45% in that crop. This small sample covers a different viewpoint. The elevated D camera has no recorded reference.
 
 ## Apply Fixer on a CPU
 

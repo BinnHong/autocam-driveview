@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import RigidTransform
 
-from evidence import EGO, LIDAR, MATTE, PHOTO, UNKNOWN, evidence_file, protect_evidence
+from evidence import EGO, LIDAR, MATTE, PHOTO, ROAD_PHOTO, UNKNOWN, evidence_file, protect_evidence
 from reality import Camera, _photograph, reconstruct, render
 from render_clip import render_sequence
 from sample import Pinhole
@@ -28,14 +28,14 @@ class EvidenceTest(unittest.TestCase):
             np.testing.assert_array_equal(ids, [0, 1, 2])
             np.testing.assert_array_equal(weight > 0, accepted)
 
-    def test_observed_first_spin_distinguishes_confirmed_rgb_ego_and_unknown(self):
+    def test_default_first_spin_distinguishes_confirmed_rgb_ego_and_unknown(self):
         with TemporaryDirectory() as folder:
             data = Path(folder)
             write_fixture(data)
             run = data / "render"
             render_sequence(data, "test", run, 0, 1)
             manifest = json.loads((run / "sensors.json").read_text())
-            self.assertEqual(manifest["style"], "observed")
+            self.assertEqual(manifest["style"], "road")
             frame, = manifest["frames"]
             self.assertEqual(frame["history_us"], [])
             with Image.open(run / frame["file"]) as rgb, Image.open(run / frame["evidence"]) as mask:
@@ -61,12 +61,12 @@ class EvidenceTest(unittest.TestCase):
                 evidence_file(path)
             masks = root / "evidence"
             masks.mkdir()
-            mask = np.array([[UNKNOWN, PHOTO, EGO, LIDAR]], dtype="u1")
+            mask = np.array([[UNKNOWN, PHOTO, EGO, LIDAR, ROAD_PHOTO]], dtype="u1")
             Image.fromarray(mask).save(masks / path.name)
-            original = np.full((1, 4, 3), 22, "u1")
+            original = np.full((1, 5, 3), 22, "u1")
             fixed = np.full_like(original, 200)
             kept = protect_evidence(original, fixed, evidence_file(path))
-            np.testing.assert_array_equal(kept[0], [MATTE, [200] * 3, [22] * 3, [22] * 3])
+            np.testing.assert_array_equal(kept[0], [MATTE, [200] * 3, [22] * 3, [22] * 3, [200] * 3])
             Image.fromarray(mask + 1).save(masks / path.name)
             with self.assertRaisesRegex(ValueError, "Invalid evidence"):
                 protect_evidence(original, fixed, evidence_file(path))

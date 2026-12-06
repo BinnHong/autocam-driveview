@@ -13,10 +13,11 @@ from scipy.ndimage import (
 )
 from scipy.spatial import cKDTree
 
-from evidence import EGO, LIDAR, MATTE, PHOTO
+from evidence import EGO, LIDAR, MATTE, PHOTO, ROAD_PHOTO
 from completion import complete_image
 from surfaces import draw_vehicle, road_plane, scan_depth
 
+VISIBILITY_CELL = 12  # Native camera pixels per LiDAR range cell.
 
 @dataclass
 class Camera:
@@ -85,8 +86,11 @@ def reconstruct(timestamp_us, xyz, intensity, cameras):
         np.minimum.at(nearest, bins, ranges)
         visible = ranges <= nearest[bins] * 1.04 + 0.15
         ids, uv, ranges = ids[visible], uv[visible], ranges[visible]
-        coarse = np.full(((h + 11) // 12, (w + 11) // 12), np.inf, "f4")
-        ij = (uv / 12).astype(int)
+        coarse = np.full(
+            ((h + VISIBILITY_CELL - 1) // VISIBILITY_CELL, (w + VISIBILITY_CELL - 1) // VISIBILITY_CELL),
+            np.inf, "f4",
+        )
+        ij = (uv / VISIBILITY_CELL).astype(int)
         np.minimum.at(coarse, (ij[:, 1], ij[:, 0]), ranges)
         visibility[-1] = coarse
         score = local[ids, 2] / ranges
@@ -157,7 +161,10 @@ def _point_layer(scene, project, size, measured_only, *, spread=True):
     return colors[ranks], depths[ranks]
 
 
-def _photograph(camera, visibility, positions, measured, *, historical=False, angle_power=10, confirm_depth=False):
+def _photograph(
+    camera, visibility, positions, measured, *,
+    historical=False, angle_power=10, confirm_depth=False, road_support=None,
+):
     """Sample a calibrated photograph and give reliable, central pixels more weight."""
     local = camera.camera_to_ego.inv().apply(positions)
     ids = np.flatnonzero(local[:, 2] > 0.1)
@@ -204,8 +211,11 @@ def _photograph(camera, visibility, positions, measured, *, historical=False, an
     if confirm_depth and visibility is None:
         weight[:] = 0
     if visibility is not None:
-        front = visibility[y // 12, x // 12]
-        if confirm_depth:
+        front = visibility[y // VISIBILITY_CELL, x // VISIBILITY_CELL]
+        if road_support is not None:
+            hidden = ~road_support.accepts(x, y, sampled)
+            hidden |= np.isfinite(front) & (abs(front - ranges) > 0.40 + 0.06 * ranges)
+        elif confirm_depth:
             hidden = ~np.isfinite(front) | (abs(front - ranges) > 0.35 + 0.05 * ranges)
         elif historical:
             hidden = ~np.isfinite(front) | (front * 1.06 + .35 < ranges)
@@ -229,10 +239,13 @@ class PhotoProjection:
     world: np.ndarray
     weight: np.ndarray
     rgb: np.ndarray
+    road_photo: np.ndarray | None = None
 
 
-def project_photos(scene, project, rays, eye, *, observed=False):
+def project_photos(scene, project, rays, eye, *, observed=False, camera_road=False):
     """Project current and causal historical photographs onto a calibrated view."""
+    if camera_road and not observed:
+        raise ValueError("Camera road requires an observed base")
     h, w = rays.shape[:2]
     xyz = scene.xyz[: scene.returns]
     # Some roof LiDAR returns hit the sensing vehicle itself. The display has its own ego mesh.
@@ -310,9 +323,14 @@ def project_photos(scene, project, rays, eye, *, observed=False):
                 & (near_depth + 0.35 + 0.03 * distance >= distance)
             ))
         add_road_photographs(scene, world, distance, ground, total, rgb, eligible_road=road_candidates)
+    road_photo = None
+    if camera_road:
+        from road_photos import add_camera_road
+
+        road_photo = add_camera_road(scene, surfaces, world, depth, ground, distance, total, rgb)
     total = total.reshape(h, w)
     rgb = rgb.reshape(h, w, 3) / np.maximum(total[:, :, None], 1e-8)
-    return PhotoProjection(surfaces, depth, ground, distance, world, total, rgb)
+    return PhotoProjection(surfaces, depth, ground, distance, world, total, rgb, road_photo)
 
 
 def _photo_layer(scene, project, rays, eye, points_rgb, points_depth):
@@ -431,13 +449,13 @@ def _environment_light(cameras):
 
 
 def render(
-    scene, yaw=0.0, elevation=DEFAULT_ELEVATION, size=(960, 600), style="observed",
+    scene, yaw=0.0, elevation=DEFAULT_ELEVATION, size=(960, 600), style="road",
     *, eye_position=None, return_evidence=False,
 ):
     """Render a virtual view, optionally positioning the eye in ego coordinates."""
-    if return_evidence and style != "observed":
+    if return_evidence and style not in ("road", "observed"):
         raise ValueError("Evidence labels are available for the observed view")
-    if eye_position is not None and style not in ("observed", "photo", "points"):
+    if eye_position is not None and style not in ("road", "observed", "photo", "points"):
         raise ValueError("Explicit camera position requires a photo or point view")
     if style == "scan":
         from sensor_views import render_scan
@@ -481,9 +499,9 @@ def render(
             ]
         ).astype("f4")
 
-    if style not in ("observed", "photo", "points"):
+    if style not in ("road", "observed", "photo", "points"):
         raise ValueError("Unknown render style")
-    observed = style == "observed"
+    observed = style in ("road", "observed")
     if observed:
         image = np.full((h, w, 3), MATTE, dtype="u1")
         depth = np.full((h, w), np.inf, dtype="f4")
@@ -503,10 +521,14 @@ def render(
             - (y - h * 0.53)[:, :, None] * up / focal
         )
         if observed:
-            photo = project_photos(scene, project, rays, eye, observed=True)
+            photo = project_photos(
+                scene, project, rays, eye, observed=True, camera_road=(style == "road")
+            )
             confirmed = photo.weight > 0.015
             image[confirmed] = np.rint(photo.rgb[confirmed]).clip(0, 255).astype("u1")
             labels[confirmed] = PHOTO
+            if photo.road_photo is not None:
+                labels[photo.road_photo] = ROAD_PHOTO
             depth = np.where(confirmed, photo.distance, photo.depth).astype("f4")
         else:
             image, depth = _photo_layer(scene, project, rays, eye, image, depth)
