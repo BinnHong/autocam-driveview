@@ -1,8 +1,10 @@
 # Urban D-view demonstration
 
-[Camera road comparison](urban-road-comparison.mp4) · [Camera road still](urban-road-comparison.jpg) · [Camera road D view](urban-road.mp4) · [Depth-confirmed vs completed](urban-comparison.mp4) · [Comparison still](urban-comparison.jpg) · [Observed D view](urban-observed.mp4) · [Completed D view with Fixer](urban-D-fixer.mp4)
+[Hybrid D view](urban-hybrid.mp4) · [Hybrid comparison](urban-hybrid-comparison.mp4) · [Hybrid still](urban-hybrid-comparison.jpg) · [Camera road comparison](urban-road-comparison.mp4) · [Camera road still](urban-road-comparison.jpg) · [Camera road D view](urban-road.mp4) · [Depth-confirmed vs completed](urban-comparison.mp4) · [Comparison still](urban-comparison.jpg) · [Observed D view](urban-observed.mp4) · [Completed D view with Fixer](urban-D-fixer.mp4)
 
 The footage adapts PandaSet sequence 097 by Scale AI, Inc. and Hesai Photonics Technology Co., Ltd. Each version uses LiDAR spins 30–79, with four preceding spins for initialization. Both show 50 consecutive frames at 10 fps from the same virtual camera. The hatchback is an original ego overlay.
+
+The hybrid comparison shows the previous camera road view on the left and the hybrid output on the right. Within 12 m of the ego center, the hybrid video uses the matching full-frame Fixer result from the completed release. Outside that radius it uses the camera road view with unknown areas rendered black. All stated pixel matches refer to the lossless frames before H.264 encoding.
 
 The road comparison shows the original depth-confirmed view on the left and the same frames with camera-based road infill on the right. Existing projected surfaces and the synthetic ego overlay retain their original colors. The road comparison uses no Fixer pass.
 
