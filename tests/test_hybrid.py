@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -49,7 +50,10 @@ class HybridTest(unittest.TestCase):
             root = Path(directory)
             write_fixture(root)
             output = root / "hybrid"
-            render_sequence(root, "test", output, 0, 1)
+            # The synthetic recording has no road users. Supply that detector result
+            # so this compositing test can run before the example weights are fetched.
+            with patch("driveview.perception.tracking.detect", return_value=[]):
+                render_sequence(root, "test", output, 0, 1)
             manifest = json.loads((output / "sensors.json").read_text())
             self.assertEqual((manifest["style"], manifest["near_radius_m"]), ("hybrid", 12.))
             frame = output / manifest["frames"][0]["file"]
