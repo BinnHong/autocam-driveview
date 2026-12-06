@@ -63,7 +63,7 @@ class Session:
         self.last_render = None
 
     def default_pitch(self, style):
-        return D_ELEVATION if self.frames is not None and style in ("road", "observed", "photo") else DEFAULT_ELEVATION
+        return D_ELEVATION if self.frames is not None and style in ("hybrid", "road", "observed", "photo") else DEFAULT_ELEVATION
 
     def png(self, frame, yaw, pitch, style):
         with self.render_lock:
@@ -75,7 +75,7 @@ class Session:
                 if cached_frame is frame and cached_key == key:
                     return png
             output = io.BytesIO()
-            eye = d_view_eye(frame, yaw, pitch) if self.frames is not None and style in ("road", "observed", "photo") else None
+            eye = d_view_eye(frame, yaw, pitch) if self.frames is not None and style in ("hybrid", "road", "observed", "photo") else None
             render(frame, yaw, pitch, style=style, eye_position=eye).save(output, format="PNG")
             png = output.getvalue()
             self.last_render = (frame, key, png)
@@ -86,7 +86,7 @@ class Session:
         return {
             "revision": self.revision,
             "source": self.source,
-            "photo_pitch": self.default_pitch("road"),
+            "photo_pitch": self.default_pitch("hybrid"),
             "mode": "PAI" if self.frames is not None else "KITTI",
             "ended": self.ended,
             "driving": self.driving if frame is None else frame.driving is not None,
@@ -152,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_json(self, code, data):
         self.send(code, json.dumps(data).encode(), "application/json")
 
-    def image(self, frame, yaw=0, pitch=None, style="road"):
+    def image(self, frame, yaw=0, pitch=None, style="hybrid"):
         self.send(200, self.server.session.png(frame, yaw, pitch, style), "image/png")
 
     def do_GET(self):
@@ -192,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(409, {"error": "Waiting for first frame"})
             query = parse_qs(request.query)
             try:
-                style = query.get("style", ["road"])[0]
+                style = query.get("style", ["hybrid"])[0]
                 yaw, pitch = [
                     float(query.get(key, [default])[0])
                     for key, default in [("yaw", 0), ("pitch", session.default_pitch(style))]
@@ -201,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("No driving perception for this frame")
                 if style == "camera" and not frame.cameras:
                     raise ValueError("No camera exposure for this frame")
-                if style not in ("road", "observed", "photo", "points", "driving", "camera", "scan"):
+                if style not in ("hybrid", "road", "observed", "photo", "points", "driving", "camera", "scan"):
                     raise ValueError("Unknown render style")
                 if not np.isfinite([yaw, pitch]).all() or not 2 <= pitch <= 89:
                     raise ValueError("Invalid angle")
@@ -217,9 +217,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         session = self.server.session
         try:
-            style = parse_qs(request.query).get("style", ["road"])[0]
+            style = parse_qs(request.query).get("style", ["hybrid"])[0]
             driving = session.driving and request.path == "/next"
-            if style not in ("road", "observed", "photo", "points", "scan") and not (style in ("driving", "camera") and driving):
+            if style not in ("hybrid", "road", "observed", "photo", "points", "scan") and not (style in ("driving", "camera") and driving):
                 raise ValueError("Unsupported render style for this input")
             data = None
             if request.path == "/frame":

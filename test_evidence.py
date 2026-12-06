@@ -28,12 +28,12 @@ class EvidenceTest(unittest.TestCase):
             np.testing.assert_array_equal(ids, [0, 1, 2])
             np.testing.assert_array_equal(weight > 0, accepted)
 
-    def test_default_first_spin_distinguishes_confirmed_rgb_ego_and_unknown(self):
+    def test_road_first_spin_distinguishes_confirmed_rgb_ego_and_unknown(self):
         with TemporaryDirectory() as folder:
             data = Path(folder)
             write_fixture(data)
             run = data / "render"
-            render_sequence(data, "test", run, 0, 1)
+            render_sequence(data, "test", run, 0, 1, style="road")
             manifest = json.loads((run / "sensors.json").read_text())
             self.assertEqual(manifest["style"], "road")
             frame, = manifest["frames"]
@@ -49,7 +49,7 @@ class EvidenceTest(unittest.TestCase):
         rgb, mask = render(scene, return_evidence=True)
         self.assertEqual(np.count_nonzero(mask == LIDAR), 2)
         self.assertFalse((mask == PHOTO).any())
-        self.assertTrue(np.all(np.asarray(rgb)[mask == UNKNOWN] == MATTE))
+        self.assertTrue(np.all(np.asarray(rgb)[mask == UNKNOWN] == 0))
 
     def test_mask_survives_external_correction_and_missing_masks_fail_closed(self):
         with TemporaryDirectory() as folder:

@@ -7,30 +7,37 @@ from tempfile import NamedTemporaryFile
 
 import numpy as np
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
-from evidence import PHOTO, ROAD_PHOTO
+from evidence import NEAR_COMPLETED, PHOTO, ROAD_PHOTO
 from multiview import RoadHistory
 from pai import clip_packets
 from perception import Perception
-from reality import D_ELEVATION, d_view_eye, reconstruct, render
+from reality import DEFAULT_NEAR_RADIUS, D_ELEVATION, d_view_eye, reconstruct, render
 
 
-def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai", style="road"):
+def render_sequence(
+    directory, clip_id, output, first_spin, count, dataset="pai", style="hybrid", near_radius=DEFAULT_NEAR_RADIUS,
+):
     history_length = 4
     if first_spin < 0 or count < 1:
         raise ValueError("Provide a nonnegative first spin and at least one output frame")
-    if style not in ("road", "observed", "photo"):
-        raise ValueError("Choose road, observed or photo")
+    if style not in ("hybrid", "road", "observed", "photo"):
+        raise ValueError("Choose hybrid, road, observed or photo")
     if style == "photo" and first_spin < history_length:
         raise ValueError("The completed photo sequence requires four earlier spins")
+    if style == "hybrid" and (not np.isfinite(near_radius) or near_radius <= 0):
+        raise ValueError("Near radius must be positive and finite")
     warmup = min(first_spin, history_length)
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError(f"Use an empty output directory: {output}")
-    if style in ("road", "observed"):
+    if style in ("hybrid", "road", "observed"):
         (output / "evidence").mkdir()
+    if style == "hybrid":
+        (output / "completion").mkdir()
     history = RoadHistory(history_length)
-    perception = Perception() if style == "photo" else None
+    perception = Perception() if style in ("hybrid", "photo") else None
     records = []
     reader = clip_packets
     if dataset == "pandaset":
@@ -60,17 +67,25 @@ def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai"
         eye = d_view_eye(scene, 0, D_ELEVATION)
         filename = f"frame-{index:02d}.png"
         evidence = {}
-        if style in ("road", "observed"):
-            frame, labels = render(
-                scene, 0, D_ELEVATION, eye_position=eye, style=style, return_evidence=True
+        if style in ("hybrid", "road", "observed"):
+            layers = render(
+                scene, 0, D_ELEVATION, eye_position=eye, style=style, near_radius=near_radius,
+                return_evidence=True, return_completion=(style == "hybrid"),
             )
-            # Publish the mask before its RGB frame so a streaming Fixer can never miss it.
-            Image.fromarray(labels).save(output / "evidence" / filename)
+            frame, labels = layers[:2]
+            metadata = PngInfo()
+            if style == "hybrid":
+                metadata.add_text("render_style", style)
+                layers[2].save(output / "completion" / filename, compress_level=2)
+            # Publish context and mask before making the RGB frame visible to workers.
+            Image.fromarray(labels).save(output / "evidence" / filename, pnginfo=metadata)
             evidence = {
                 "evidence": f"evidence/{filename}",
                 "observed_photo_pixels": int(np.sum(labels == PHOTO)),
             }
-            if style == "road":
+            if style == "hybrid":
+                evidence["near_completed_pixels"] = int(np.sum(labels == NEAR_COMPLETED))
+            if style in ("hybrid", "road"):
                 evidence["camera_road_pixels"] = int(np.sum(labels == ROAD_PHOTO))
         else:
             frame = render(scene, 0, D_ELEVATION, style=style, eye_position=eye)
@@ -99,6 +114,8 @@ def render_sequence(directory, clip_id, output, first_spin, count, dataset="pai"
         "first_spin": first_spin,
         "frames": records,
     }
+    if style == "hybrid":
+        manifest["near_radius_m"] = near_radius
     (output / "sensors.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
@@ -112,8 +129,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--frames", required=True, type=int)
     parser.add_argument("--dataset", choices=("pai", "pandaset"), default="pai")
-    parser.add_argument("--style", choices=("road", "observed", "photo"), default="road",
-                        help="Observed with camera road (default), depth-confirmed only, or appearance completion")
+    parser.add_argument("--style", choices=("hybrid", "road", "observed", "photo"), default="hybrid",
+                        help="Completed near field with observed far field (default), road, observed, or photo")
+    parser.add_argument("--near-radius", type=float, default=DEFAULT_NEAR_RADIUS, help="Hybrid radius from ego center in metres")
     args = parser.parse_args()
     render_sequence(
         args.directory,
@@ -123,4 +141,5 @@ if __name__ == "__main__":
         args.frames,
         args.dataset,
         args.style,
+        args.near_radius,
     )

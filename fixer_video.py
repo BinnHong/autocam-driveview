@@ -13,7 +13,7 @@ import av
 import numpy as np
 from PIL import Image
 
-from evidence import evidence_file, protect_evidence
+from evidence import evidence_file, fixer_input, protect_evidence
 
 
 def source_frames(folder):
@@ -174,7 +174,7 @@ def main():
         inputs = root / "input"
         inputs.mkdir()
         for frame in frames:
-            (inputs / frame.name).symlink_to(frame.resolve())
+            (inputs / frame.name).symlink_to(fixer_input(frame).resolve())
         script = args.fixer_repo.resolve() / "src" / "inference_pretrained_model.py"
         subprocess.run(
             [

@@ -10,7 +10,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from camera_holdout import as_rgb, target_grid, target_view
-from evidence import EGO, MATTE, ROAD_PHOTO, UNKNOWN
+from evidence import EGO, MATTE, NEAR_COMPLETED, UNKNOWN
 from fixer_video import source_frames
 from multiview import RoadHistory
 from pandaset_clip import packets
@@ -18,13 +18,14 @@ from reality import project_photos, reconstruct
 
 
 def sequence_metrics(folder):
-    counts = np.zeros(ROAD_PHOTO + 1, dtype=np.int64)
+    counts = np.zeros(NEAR_COMPLETED + 1, dtype=np.int64)
     changes = eligible = 0
     previous = None
     for path in source_frames(folder):
         with Image.open(folder / "evidence" / path.name) as mask, Image.open(path) as rgb:
             labels = np.asarray(mask)
-            if not np.all(np.asarray(rgb)[labels == UNKNOWN] == MATTE):
+            matte = 0 if mask.info.get("render_style") == "hybrid" else MATTE
+            if not np.all(np.asarray(rgb)[labels == UNKNOWN] == matte):
                 raise ValueError(f"Unexpected colour in unknown region of {path.name}")
         counts += np.bincount(labels.ravel(), minlength=len(counts))
         if previous is not None:
@@ -32,7 +33,7 @@ def sequence_metrics(folder):
             changes += np.count_nonzero(((labels == UNKNOWN) != (previous == UNKNOWN)) & comparable)
             eligible += np.count_nonzero(comparable)
         previous = labels
-    print("D-view pixel shares (unknown / depth-confirmed photo / ego / intensity / camera road)", 100 * counts / counts.sum())
+    print("D-view pixel shares (unknown / depth-confirmed photo / ego / intensity / camera road / near completion)", 100 * counts / counts.sum())
     if eligible:
         print("Adjacent known/unknown changes excluding ego (%)", 100 * changes / eligible)
 
